@@ -1,0 +1,169 @@
+import Toybox.Lang;
+
+const PLAY = 0;
+const MARK = 1;
+const RESULT = 2;
+
+// Saved actions: points 0..80 mean play or mark according to the phase.
+const PASS = 81;
+const RESUME = 82;
+const AGREE = 83;
+const NO_STONE = 5;
+const NOT_ALLOWED = 6;
+const KOMI2 = 15;
+
+class GoGame {
+    var board as Board = new Board();
+    var phase as Number = PLAY;
+    var turn as Number = BLACK;
+    var passes as Number = 0;
+    var last as Number = -1;
+    var blackPrisoners as Number = 0;
+    var whitePrisoners as Number = 0;
+    var dead as ByteArray = new [POINTS]b;
+    var record as ByteArray = []b;
+    var area as Area?;
+    var black2 as Number = 0;
+    var white2 as Number = 0;
+    private var _facts as MoveFacts = new MoveFacts();
+
+    function apply(action as Number) as Number {
+        var point = action >= 0 && action < POINTS;
+        if (phase == PLAY && point) {
+            var status = board.place(turn, action, _facts);
+            if (status != OK) { return status; }
+            credit(turn, _facts.captures);
+            last = action;
+            passes = 0;
+            turn = opponent(turn);
+        } else if (phase == PLAY && action == PASS) {
+            board.notePass();
+            last = -1;
+            turn = opponent(turn);
+            credit(turn, 1);
+            ++passes;
+            if (passes == 2) { phase = MARK; }
+            if (passes == 4) { finish(); }
+        } else if (phase == MARK && point) {
+            if (board.at(action) == EMPTY) { return NO_STONE; }
+            board.toggleGroup(action, dead);
+        } else if (phase == MARK && action == RESUME) {
+            // A dispute does not break the run of passes. Only a stone does.
+            dead = new [POINTS]b;
+            phase = PLAY;
+        } else if (phase == MARK && action == AGREE) {
+            finish();
+        } else {
+            return NOT_ALLOWED;
+        }
+        record.add(action);
+        return OK;
+    }
+
+    // Scores are integral half-points. The half-point komi rules out a tie.
+    function winner() as Number {
+        if (phase != RESULT) { return EMPTY; }
+        return black2 > white2 ? BLACK : WHITE;
+    }
+
+    function margin2() as Number {
+        return black2 > white2 ? black2 - white2 : white2 - black2;
+    }
+
+    private function score2(tally as Area, color as Number) as Number {
+        if (color == BLACK) { return 2 * (tally.blackStones + tally.blackTerritory); }
+        return 2 * (tally.whiteStones + tally.whiteTerritory) + KOMI2;
+    }
+
+    // During play the mark mask is empty. This estimate is not a victory:
+    // the players can still disagree about which groups will be removed.
+    function leadingColor() as Number {
+        var tally = board.countArea(dead);
+        return score2(tally, BLACK) > score2(tally, WHITE) ? BLACK : WHITE;
+    }
+
+    private function credit(color as Number, count as Number) as Void {
+        if (color == BLACK) { blackPrisoners += count; }
+        else { whitePrisoners += count; }
+    }
+
+    private function finish() as Void {
+        // White must pass last. This compulsory pass is derived, not recorded.
+        if (turn == WHITE) {
+            ++blackPrisoners;
+            ++passes;
+            turn = BLACK;
+        }
+        var tally = board.countArea(dead);
+        blackPrisoners += tally.whiteRemoved;
+        whitePrisoners += tally.blackRemoved;
+        black2 = score2(tally, BLACK);
+        white2 = score2(tally, WHITE);
+        area = tally;
+        phase = RESULT;
+    }
+}
+
+// Build a private candidate in bounded slices. Only a complete, legal record
+// becomes a playable game. A failed replay leaves result null.
+class GameReplay {
+    private var _actions as ByteArray;
+    private var _next as Number = 0;
+    private var _candidate as GoGame = new GoGame();
+    private var _toggles as ByteArray = new [POINTS]b;
+    private var _point as Number = POINTS;
+    var result as GoGame?;
+
+    function initialize(actions as ByteArray) {
+        _actions = actions;
+    }
+
+    // The board is fixed until marking ends. Fold the whole run across ticks,
+    // but keep even counts distinct from points that were never selected.
+    private function collectMarks() as Boolean {
+        var end = _next + 1024;
+        while (_next < _actions.size() && _actions[_next] < POINTS) {
+            if (_next == end) { return false; }
+            var p = _actions[_next];
+            _toggles[p] = _toggles[p] == 1 ? 2 : 1;
+            ++_next;
+        }
+        _point = 0;
+        return true;
+    }
+
+    function step() as Boolean {
+        var collected = false;
+        for (var moves = 0; moves < 4; ++moves) {
+            if (_point == POINTS && _next < _actions.size() &&
+                _candidate.phase == MARK && _actions[_next] < POINTS) {
+                if (collected || !collectMarks()) { return false; }
+                collected = true;
+            }
+            if (_point < POINTS) {
+                while (_point < POINTS && _toggles[_point] == 0) { ++_point; }
+                if (_point == POINTS) { continue; }
+                if (_toggles[_point] == 1) {
+                    if (_candidate.apply(_point) != OK) { return true; }
+                } else if (_candidate.board.at(_point) == EMPTY) {
+                    // Cancelling two selections cannot make an illegal mark valid.
+                    return true;
+                }
+                _toggles[_point] = 0;
+                ++_point;
+            } else if (_next < _actions.size()) {
+                if (_candidate.apply(_actions[_next]) != OK) { return true; }
+                ++_next;
+            } else {
+                // Keep the exact saved order, not the folded sequence of marks.
+                if (_candidate.record.size() != _actions.size() ||
+                    !_candidate.record.equals(_actions)) {
+                    _candidate.record = _actions.slice(null, null);
+                }
+                result = _candidate;
+                return true;
+            }
+        }
+        return false;
+    }
+}
