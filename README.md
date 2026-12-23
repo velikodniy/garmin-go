@@ -22,3 +22,7 @@ Install Java 11 or later, the [Garmin Connect IQ SDK](https://developer.garmin.c
 mkdir -p bin
 monkeyc -f monkey.jungle -d fenix7s -y "$CIQ_KEY" -r -o bin/PocketGo.prg
 ```
+
+## License
+
+Pocket Go is licensed under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`).
