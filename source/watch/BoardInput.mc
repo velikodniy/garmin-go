@@ -22,31 +22,47 @@ class BoardInput extends WatchUi.InputDelegate {
 
     function handleKey(key as WatchUi.Key) as Boolean {
         if (_session.findingHint) {
-            if (key == WatchUi.KEY_ESC) { _session.cancelHint(); }
-        } else if (_session.notice != OK) {
+            if (key == WatchUi.KEY_ESC) {
+                _session.cancelHint();
+                return true;
+            }
+            return false;
+        }
+        if (_session.notice != OK) {
             if (key == WatchUi.KEY_ENTER || key == WatchUi.KEY_ESC) {
                 _session.dismiss(key == WatchUi.KEY_ENTER);
+                return true;
             }
-        } else if (key == WatchUi.KEY_ESC) {
+            return false;
+        }
+        if (key == WatchUi.KEY_ESC) {
             if (_session.aiming) { _session.cancelAim(); }
             else { System.exit(); }
-        } else if (_session.game.phase == RESULT) {
+            return true;
+        }
+        if (_session.game.phase == RESULT) {
             if (key == WatchUi.KEY_ENTER || key == WatchUi.KEY_MENU) {
                 GameMenu.confirmNew(_session);
+                return true;
             }
-        } else if (_session.canAim()) {
+            return false;
+        }
+        if (_session.canAim()) {
             if (key == WatchUi.KEY_MENU) {
                 GameMenu.open(_session);
-            } else if (key == WatchUi.KEY_UP || key == WatchUi.KEY_DOWN) {
+                return true;
+            }
+            if (key == WatchUi.KEY_UP || key == WatchUi.KEY_DOWN) {
                 _session.move(key == WatchUi.KEY_UP ? -1 : 1);
-            } else if (key == WatchUi.KEY_ENTER) {
+                return true;
+            }
+            if (key == WatchUi.KEY_ENTER) {
                 if (_session.aiming) { _session.submit(_session.cursor); }
                 else { _session.aim(_session.cursor); }
-            } else {
-                return false;
+                return true;
             }
         }
-        return true;
+        return false;
     }
 }
 
