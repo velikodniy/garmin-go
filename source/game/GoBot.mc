@@ -46,22 +46,22 @@ class GoBot {
         var end = _next + SIDE;
         var after = _after;
         if (after == null) {
-            var other = opponent(_color);
+            var other = Stone.opponent(_color);
             for (; _next < end; ++_next) {
-                if (_board.at(_next) != EMPTY) { continue; }
-                if (_board.probe(_color, _next, _facts) == OK) {
+                if (_board.at(_next) != Stone.EMPTY) { continue; }
+                if (_board.probe(_color, _next, _facts) == MoveStatus.OK) {
                     consider(_next, value(_next));
                 }
                 if (_level == Difficulty.HARD &&
-                    _board.probeAfterPass(other, _next, _facts) == OK) {
+                    _board.probeAfterPass(other, _next, _facts) == MoveStatus.OK) {
                     var passLoss = replyValue(_facts);
                     if (passLoss > _passLoss) { _passLoss = passLoss; }
                 }
             }
         } else {
-            var other = opponent(_color);
+            var other = Stone.opponent(_color);
             for (; _next < end; ++_next) {
-                if (_board.probeReply(after, other, _next, _facts) != OK) { continue; }
+                if (_board.probeReply(after, other, _next, _facts) != MoveStatus.OK) { continue; }
                 var loss = replyValue(_facts);
                 if (loss > _counter) { _counter = loss; }
             }
@@ -148,9 +148,9 @@ class GoBot {
     }
 
     function choice() as Number {
-        if (_count == 0) { return PASS; }
+        if (_count == 0) { return Action.PASS; }
         if (_level == Difficulty.HARD && _line > 0 && _bestScore < -_passLoss * UNIT) {
-            return PASS;
+            return Action.PASS;
         }
         var limit = _line > 0 ? _line : _count;
         var best = 0;
@@ -172,8 +172,8 @@ class GoBot {
             var q = group.soleLiberty;
             if (q < 0 || group.adjacentAtari) { return false; }
             var defender = board.at(p);
-            if (board.probe(defender, q, facts) != SUICIDE) { return false; }
-            if (board.probe(opponent(defender), q, facts) != OK ||
+            if (board.probe(defender, q, facts) != MoveStatus.SUICIDE) { return false; }
+            if (board.probe(Stone.opponent(defender), q, facts) != MoveStatus.OK ||
                 facts.captures == 0 || facts.liberties < 2) { return false; }
         }
         return true;

@@ -28,7 +28,7 @@ class BoardInput extends WatchUi.InputDelegate {
             }
             return false;
         }
-        if (_session.notice != OK) {
+        if (_session.notice != null) {
             if (key == WatchUi.KEY_ENTER || key == WatchUi.KEY_ESC) {
                 _session.dismiss(key == WatchUi.KEY_ENTER);
                 return true;
@@ -40,7 +40,7 @@ class BoardInput extends WatchUi.InputDelegate {
             else { System.exit(); }
             return true;
         }
-        if (_session.game.phase == RESULT) {
+        if (_session.game.phase == Phase.RESULT) {
             if (key == WatchUi.KEY_ENTER || key == WatchUi.KEY_MENU) {
                 GameMenu.confirmNew(_session);
                 return true;
@@ -76,15 +76,15 @@ class GameMenu extends WatchUi.Menu2InputDelegate {
 
     static function open(session as GameSession) as Void {
         var menu = new WatchUi.Menu2({:title => "Pocket Go"});
-        if (session.game.phase == MARK) {
-            menu.addItem(new WatchUi.MenuItem("Finish & score", "If White agrees", AGREE, null));
-            menu.addItem(new WatchUi.MenuItem("Resume play", "Clears marks", RESUME, null));
+        if (session.game.phase == Phase.MARK) {
+            menu.addItem(new WatchUi.MenuItem("Finish & score", "If White agrees", Action.AGREE, null));
+            menu.addItem(new WatchUi.MenuItem("Resume play", "Clears marks", Action.RESUME, null));
         } else {
             var passes = session.game.passes;
             var note = passes == 3 ? "Ends with all alive" :
                        passes == 2 ? "Two passes end play" :
                        passes == 1 ? "Then mark dead" : "Give White a prisoner";
-            menu.addItem(new WatchUi.MenuItem("Pass", note, PASS, null));
+            menu.addItem(new WatchUi.MenuItem("Pass", note, Action.PASS, null));
             menu.addItem(new WatchUi.MenuItem("Hint", "Suggest a move", :hint, null));
         }
         menu.addItem(new WatchUi.MenuItem("Difficulty", DifficultyMenu.label(session.difficulty), :level, null));

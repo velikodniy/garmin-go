@@ -3,9 +3,6 @@ import Toybox.Lang;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-const DISPUTE = 7;
-const INVALID_SAVE = 8;
-
 class GameSession {
     private var _saveKey as String;
     // The per-value limit includes serialization overhead. An oversized write
@@ -16,7 +13,7 @@ class GameSession {
     var notSaved as Boolean = false;
     var cursor as Number = POINTS / 2;
     var aiming as Boolean = false;
-    var notice as Number or HintNotice = OK;
+    var notice as Notice?;
     var difficulty as Number = Difficulty.EASY;
     var findingHint as Boolean = false;
     private var _visible as Boolean = false;
@@ -39,7 +36,7 @@ class GameSession {
     }
 
     private function clearInvalidSave() as Void {
-        notice = INVALID_SAVE;
+        notice = Notice.invalidSave();
         Storage.deleteValue(_saveKey);
     }
 
@@ -81,12 +78,12 @@ class GameSession {
     }
 
     function canAim() as Boolean {
-        return !restoring() && !findingHint && notice == OK &&
-               (game.phase == MARK || (game.phase == PLAY && game.turn == BLACK));
+        return !restoring() && !findingHint && notice == null &&
+               (game.phase == Phase.MARK || (game.phase == Phase.PLAY && game.turn == Stone.BLACK));
     }
 
     function requestHint() as Void {
-        if (!canAim() || game.phase != PLAY) { return; }
+        if (!canAim() || game.phase != Phase.PLAY) { return; }
         findingHint = true;
         WatchUi.requestUpdate();
         schedule();
@@ -121,8 +118,8 @@ class GameSession {
 
     function dismiss(accept as Boolean) as Void {
         var current = notice;
-        var target = (accept && current instanceof HintNotice) ? current.target() : null;
-        notice = OK;
+        var target = (accept && current != null && current.hint != null) ? (current.hint as HintNotice).target() : null;
+        notice = null;
         if (target != null) { aim(target); }
         else { WatchUi.requestUpdate(); }
         schedule();
@@ -135,27 +132,27 @@ class GameSession {
         game = new GoGame();
         cursor = POINTS / 2;
         aiming = false;
-        notice = OK;
+        notice = null;
         save();
         WatchUi.requestUpdate();
     }
 
     function submit(action as Number) as Void {
-        var disputed = action == AGREE && !GoBot.accepts(game);
-        var status = game.apply(disputed ? RESUME : action);
-        if (status == OK) {
+        var disputed = action == Action.AGREE && !GoBot.accepts(game);
+        var status = game.apply(disputed ? Action.RESUME : action);
+        if (status == MoveStatus.OK) {
             aiming = false;
-            notice = disputed ? DISPUTE : OK;
+            notice = disputed ? Notice.dispute() : null;
             save();
         } else {
-            notice = status;
+            notice = Notice.fromStatus(status);
         }
         WatchUi.requestUpdate();
         schedule();
     }
 
     private function needsSearch() as Boolean {
-        return _visible && notice == OK && game.phase == PLAY && (game.turn == WHITE || findingHint);
+        return _visible && notice == null && game.phase == Phase.PLAY && (game.turn == Stone.WHITE || findingHint);
     }
 
     private function schedule() as Void {
@@ -200,7 +197,8 @@ class GameSession {
         var point = bot.choice();
         if (findingHint) {
             findingHint = false;
-            notice = HintNotice.fromChoice(game, point);
+            var outcome = HintNotice.fromChoice(game, point);
+            notice = outcome instanceof HintNotice ? Notice.fromHint(outcome) : Notice.fromStatus(outcome);
             WatchUi.requestUpdate();
         } else {
             submit(point);

@@ -22,9 +22,9 @@ class BoardView extends WatchUi.View {
         dc.clear();
         if (_session.restoring()) {
             label(dc, 120, 120, "Restoring game...");
-        } else if (_session.notice != OK) {
-            drawNotice(dc, _session.notice);
-        } else if (_session.game.phase == RESULT) {
+        } else if (_session.notice != null) {
+            drawNotice(dc, _session.notice as Notice);
+        } else if (_session.game.phase == Phase.RESULT) {
             drawResult(dc, _session.game);
         } else {
             drawBoard(dc, _session.game);
@@ -58,16 +58,16 @@ class BoardView extends WatchUi.View {
         }
         for (var p = 0; p < POINTS; ++p) {
             var color = game.board.at(p);
-            if (color == EMPTY) { continue; }
+            if (color == Stone.EMPTY) { continue; }
             var x = BoardLayout.pixel(p % SIDE);
             var y = BoardLayout.pixel(p / SIDE);
             ink(dc, INK);
             dc.fillCircle(x, y, 7);
-            if (color == WHITE) {
+            if (color == Stone.WHITE) {
                 ink(dc, LIGHT);
                 dc.fillCircle(x, y, 6);
             }
-            ink(dc, color == WHITE ? INK : LIGHT);
+            ink(dc, color == Stone.WHITE ? INK : LIGHT);
             if (game.dead[p] != 0) {
                 dc.setPenWidth(2);
                 dc.drawLine(x - 4, y - 4, x + 4, y + 4);
@@ -85,11 +85,11 @@ class BoardView extends WatchUi.View {
             label(dc, 120, 217, "BACK: cancel");
         } else if (_session.canAim() && _session.aiming) {
             var hint;
-            if (game.phase == MARK) {
-                hint = game.board.at(_session.cursor) == EMPTY ? "Select a stone" :
+            if (game.phase == Phase.MARK) {
+                hint = game.board.at(_session.cursor) == Stone.EMPTY ? "Select a stone" :
                        game.dead[_session.cursor] == 1 ? "START: unmark" : "START: mark";
             } else {
-                hint = game.board.at(_session.cursor) == EMPTY ? "START: play" : "BACK: cancel";
+                hint = game.board.at(_session.cursor) == Stone.EMPTY ? "START: play" : "BACK: cancel";
             }
             ink(dc, ACCENT);
             label(dc, 120, 217, hint);
@@ -128,60 +128,59 @@ class BoardView extends WatchUi.View {
 
     private function status(game as GoGame) as String {
         if (_session.findingHint) { return "Finding hint..."; }
-        if (_session.aiming && game.board.at(_session.cursor) != EMPTY) {
+        if (_session.aiming && game.board.at(_session.cursor) != Stone.EMPTY) {
             var n = game.board.libertiesAt(_session.cursor);
             return n == 1 ? "1 liberty" : n + " liberties";
         }
-        if (game.phase == MARK) { return "Mark dead"; }
-        if (game.turn == WHITE) { return "White..."; }
+        if (game.phase == Phase.MARK) { return "Mark dead"; }
+        if (game.turn == Stone.WHITE) { return "White..."; }
         if (game.passes == 2) { return "Play resumed"; }
         return game.passes > 0 ? "White passed" : "You: Black";
     }
 
-    private function drawNotice(dc as Graphics.Dc, code as Number or HintNotice) as Void {
+    private function drawNotice(dc as Graphics.Dc, notice as Notice) as Void {
         var title = "Not allowed";
         var text = "Choose another action";
         var prompt = "START or BACK";
-        if (code instanceof HintNotice) {
+        if (notice.kind == Notice.HINT) {
+            var hint = notice.hint as HintNotice;
             title = "Hint";
-            text = code.text();
-            if (code.target() != null) { prompt = "START: show move"; }
+            text = hint.text();
+            if (hint.target() != null) { prompt = "START: show move"; }
+        } else if (notice.kind == Notice.DISPUTE) {
+            title = "No agreement";
+            text = "Play it out";
+        } else if (notice.kind == Notice.INVALID_SAVE) {
+            title = "Invalid save";
+            text = "Starting a new game";
         } else {
-            switch (code) {
-                case OCCUPIED:
+            switch (notice.code) {
+                case MoveStatus.OCCUPIED:
                     title = "Occupied";
                     text = "Choose an empty point";
                     break;
-                case SUICIDE:
+                case MoveStatus.SUICIDE:
                     title = "Suicide";
                     text = "Your group would have no liberties after captures";
                     break;
-                case KO:
+                case MoveStatus.KO:
                     title = "Ko";
                     text = "Taking back now repeats the board";
                     break;
-                case SUPERKO:
+                case MoveStatus.SUPERKO:
                     title = "Superko";
                     text = "You made this board earlier";
                     break;
-                case NO_STONE:
+                case MoveStatus.NO_STONE:
                     title = "No stone";
                     text = "Select a group to mark";
-                    break;
-                case DISPUTE:
-                    title = "No agreement";
-                    text = "Play it out";
-                    break;
-                case INVALID_SAVE:
-                    title = "Invalid save";
-                    text = "Starting a new game";
                     break;
             }
         }
         ink(dc, ACCENT);
         dc.drawText(120, 55, Graphics.FONT_SMALL, title, CENTERED);
         ink(dc, LIGHT);
-        if (code != INVALID_SAVE) { drawPrisoners(dc, _session.game); }
+        if (notice.kind != Notice.INVALID_SAVE) { drawPrisoners(dc, _session.game); }
         var width = BoardLayout.LIMIT - BoardLayout.EDGE;
         var font = Graphics.FONT_TINY;
         var lines = Graphics.fitTextToArea(text, font, width, 100, false);
@@ -207,7 +206,7 @@ class BoardView extends WatchUi.View {
 
     private function drawResult(dc as Graphics.Dc, game as GoGame) as Void {
         var area = game.area as Area;
-        var winner = (game.winner() == BLACK ? "You win by " : "White wins by ") + points(game.margin2());
+        var winner = (game.winner() == Stone.BLACK ? "You win by " : "White wins by ") + points(game.margin2());
         ink(dc, ACCENT);
         var font = dc.getTextWidthInPixels(winner, Graphics.FONT_TINY) <= 154 ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
         dc.drawText(120, 40, font, winner, CENTERED);

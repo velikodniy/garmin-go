@@ -13,12 +13,12 @@ class HintNotice {
     function text() as String { return _text; }
 
     static function fromChoice(game as GoGame, point as Number) as Number or HintNotice {
-        if (point == PASS) {
+        if (point == Action.PASS) {
             return new HintNotice(null, "No clear gain. Hold UP, then pick Pass.");
         }
         var facts = new MoveFacts();
         var status = game.board.probe(game.turn, point, facts);
-        if (status != OK) { return status; }
+        if (status != MoveStatus.OK) { return status; }
         return new HintNotice(point, explain(facts));
     }
 

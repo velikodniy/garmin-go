@@ -2,18 +2,25 @@ import Toybox.Lang;
 
 const SIDE = 9;
 const POINTS = SIDE * SIDE;
-const EMPTY = 0;
-const BLACK = 1;
-const WHITE = 2;
 
-const OK = 0;
-const OCCUPIED = 1;
-const SUICIDE = 2;
-const KO = 3;
-const SUPERKO = 4;
+module Stone {
+    const EMPTY = 0;
+    const BLACK = 1;
+    const WHITE = 2;
 
-function opponent(color as Number) as Number {
-    return color == BLACK ? WHITE : BLACK;
+    function opponent(color as Number) as Number {
+        return color == BLACK ? WHITE : BLACK;
+    }
+}
+
+module MoveStatus {
+    const OK = 0;
+    const OCCUPIED = 1;
+    const SUICIDE = 2;
+    const KO = 3;
+    const SUPERKO = 4;
+    const NO_STONE = 5;
+    const NOT_ALLOWED = 6;
 }
 
 class MoveFacts {
@@ -143,7 +150,7 @@ class Board {
                 if (value == color) {
                     _queue[_size] = q;
                     ++_size;
-                } else if (value == EMPTY) {
+                } else if (value == Stone.EMPTY) {
                     ++_liberties;
                     _lastLiberty = q;
                 } else {
@@ -188,7 +195,7 @@ class Board {
                 if (value == color) {
                     _queue[_size] = q;
                     ++_size;
-                } else if (value == EMPTY && pocket[q] != 1) {
+                } else if (value == Stone.EMPTY && pocket[q] != 1) {
                     ++ext;
                 }
             }
@@ -214,7 +221,7 @@ class Board {
                 var q = adjacent[j];
                 if (_scratch[q] != 0) { continue; }
                 var value = _cells[q];
-                if (value == EMPTY) {
+                if (value == Stone.EMPTY) {
                     if (count == 5) {
                         dead = false;
                         break;
@@ -262,7 +269,7 @@ class Board {
         info.soleLiberty = _lastLiberty;
 
         // Collect unique adjacent enemy stones before reusing the walk queue.
-        var enemy = opponent(defender);
+        var enemy = Stone.opponent(defender);
         var boundaryCount = 0;
         for (var j = 0; j < _size; ++j) {
             var adjacent = _neighbors[_queue[j]];
@@ -289,11 +296,11 @@ class Board {
     }
 
     private function key(color as Number, p as Number) as Long {
-        return _zobrist[color == BLACK ? p : POINTS + p];
+        return _zobrist[color == Stone.BLACK ? p : POINTS + p];
     }
 
     private function history(color as Number) as Dictionary<Long, Boolean> {
-        return color == BLACK ? _blackHistory : _whiteHistory;
+        return color == Stone.BLACK ? _blackHistory : _whiteHistory;
     }
 
     private function enclosed(cells as ByteArray, p as Number, color as Number) as Boolean {
@@ -305,13 +312,13 @@ class Board {
     }
 
     private function undo(cells as ByteArray, p as Number, enemy as Number) as Void {
-        cells[p] = EMPTY;
+        cells[p] = Stone.EMPTY;
         for (var i = 0; i < _capturedCount; ++i) {
             cells[_captured[i]] = enemy;
         }
     }
 
-    // Facts are valid only on OK. Probes mutate and restore cells in place.
+    // Facts are valid only on MoveStatus.OK. Probes mutate and restore cells in place.
     function probe(color as Number, p as Number, facts as MoveFacts) as Number {
         return evaluate(_cells, _hash, _previousHash, color, p, facts, false);
     }
@@ -319,9 +326,9 @@ class Board {
     // Only shortlisted moves need an owned snapshot. Neither a preview nor
     // its replies enter the game's history.
     function preview(color as Number, p as Number, facts as MoveFacts) as BoardSnapshot? {
-        if (evaluate(_cells, _hash, _previousHash, color, p, facts, true) != OK) { return null; }
+        if (evaluate(_cells, _hash, _previousHash, color, p, facts, true) != MoveStatus.OK) { return null; }
         var snapshot = new BoardSnapshot(_cells.slice(null, null), _trialHash);
-        undo(_cells, p, opponent(color));
+        undo(_cells, p, Stone.opponent(color));
         return snapshot;
     }
 
@@ -339,7 +346,7 @@ class Board {
     private function evaluate(cells as ByteArray, baseHash as Long, previousHash as Long?,
                               color as Number, p as Number, facts as MoveFacts,
                               keep as Boolean) as Number {
-        if (cells[p] != EMPTY) { return OCCUPIED; }
+        if (cells[p] != Stone.EMPTY) { return MoveStatus.OCCUPIED; }
         facts.captures = 0;
         facts.rescues = 0;
         facts.threats = 0;
@@ -373,7 +380,7 @@ class Board {
             }
         }
 
-        var enemy = opponent(color);
+        var enemy = Stone.opponent(color);
         var hash = baseHash ^ key(color, p);
         _capturedCount = 0;
         cells[p] = color;
@@ -384,7 +391,7 @@ class Board {
             var q = adjacent[j];
             var v = cells[q];
             if (v == color) { continue; }
-            if (v == EMPTY) {
+            if (v == Stone.EMPTY) {
                 ++facts.openNeighbors;
                 if (enclosed(cells, q, color)) { ++facts.pockets; }
                 continue;
@@ -402,7 +409,7 @@ class Board {
                 facts.captures += _size;
                 for (var c = 0; c < _size; ++c) {
                     var stone = _queue[c];
-                    cells[stone] = EMPTY;
+                    cells[stone] = Stone.EMPTY;
                     _captured[_capturedCount] = stone;
                     ++_capturedCount;
                     hash ^= key(enemy, stone);
@@ -415,20 +422,20 @@ class Board {
         }
 
         walk(cells, p);
-        var status = OK;
+        var status = MoveStatus.OK;
         if (_liberties == 0) {
-            status = SUICIDE;
+            status = MoveStatus.SUICIDE;
         } else {
             facts.liberties = _liberties;
             if (previousHash != null && hash == previousHash) {
-                status = KO;
+                status = MoveStatus.KO;
             } else if (history(color).hasKey(hash)) {
-                status = SUPERKO;
+                status = MoveStatus.SUPERKO;
             } else {
                 _trialHash = hash;
             }
         }
-        if (status != OK || !keep) {
+        if (status != MoveStatus.OK || !keep) {
             undo(cells, p, enemy);
         }
         return status;
@@ -436,7 +443,7 @@ class Board {
 
     function place(color as Number, p as Number, facts as MoveFacts) as Number {
         var status = evaluate(_cells, _hash, _previousHash, color, p, facts, true);
-        if (status == OK) {
+        if (status == MoveStatus.OK) {
             _previousHash = _hash;
             _hash = _trialHash;
             history(color)[_hash] = true;
@@ -452,22 +459,22 @@ class Board {
         var area = new Area();
         for (var p = 0; p < POINTS; ++p) {
             var color = _cells[p];
-            _trial[p] = dead[p] == 0 ? color : EMPTY;
-            if (color == BLACK) {
+            _trial[p] = dead[p] == 0 ? color : Stone.EMPTY;
+            if (color == Stone.BLACK) {
                 if (dead[p] == 0) { ++area.blackStones; }
                 else { ++area.blackRemoved; }
-            } else if (color == WHITE) {
+            } else if (color == Stone.WHITE) {
                 if (dead[p] == 0) { ++area.whiteStones; }
                 else { ++area.whiteRemoved; }
             }
         }
         var counted = new [POINTS]b;
         for (var q = 0; q < POINTS; ++q) {
-            if (_trial[q] != EMPTY || counted[q] != 0) { continue; }
+            if (_trial[q] != Stone.EMPTY || counted[q] != 0) { continue; }
             walk(_trial, q);
             paint(counted, 1);
-            if (_borders == BLACK) { area.blackTerritory += _size; }
-            else if (_borders == WHITE) { area.whiteTerritory += _size; }
+            if (_borders == Stone.BLACK) { area.blackTerritory += _size; }
+            else if (_borders == Stone.WHITE) { area.whiteTerritory += _size; }
             else { area.neutral += _size; }
         }
         return area;

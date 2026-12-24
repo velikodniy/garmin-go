@@ -16,8 +16,9 @@ module SessionFixture {
 
     function finishHint(session as GameSession) as HintNotice {
         for (var i = 0; i < 4 * SIDE && session.findingHint; ++i) { session.onTick(); }
-        Test.assert(session.notice instanceof HintNotice);
-        return session.notice as HintNotice;
+        var notice = session.notice;
+        Test.assert(notice != null && notice.kind == Notice.HINT && notice.hint != null);
+        return (notice as Notice).hint as HintNotice;
     }
 
     function close(session as GameSession) as Void {
@@ -32,7 +33,7 @@ function testInterruptedWhiteReply(logger as Test.Logger) as Boolean {
     var session = SessionFixture.open(pending);
     try {
         session.onRestore();
-        Test.assertEqual(WHITE, session.game.turn);
+        Test.assertEqual(Stone.WHITE, session.game.turn);
         Test.assert(!session.canAim());
         session.onTick();
         session.hide();
@@ -42,7 +43,7 @@ function testInterruptedWhiteReply(logger as Test.Logger) as Boolean {
         session.show();
         for (var j = 0; j < SIDE; ++j) { session.onTick(); }
         Test.assert(session.canAim());
-        Test.assertEqual(EMPTY, session.game.board.at(0));
+        Test.assertEqual(Stone.EMPTY, session.game.board.at(0));
         Test.assertEqual(1, session.game.whitePrisoners);
         var saved = Storage.getValue(SessionFixture.SLOT) as ByteArray;
         Test.assert(saved.equals([0, 1, 80, 9]b));
@@ -54,7 +55,7 @@ function testInterruptedWhiteReply(logger as Test.Logger) as Boolean {
 
 (:test)
 function testInvalidMarkAfterRestorePause(logger as Test.Logger) as Boolean {
-    var actions = [0, 80, PASS, PASS]b;
+    var actions = [0, 80, Action.PASS, Action.PASS]b;
     actions.addAll(new [1025]b);
     actions.addAll([1, 1]b); // An even number of selections cannot mask an empty point.
     var session = SessionFixture.open(actions);
@@ -64,10 +65,11 @@ function testInvalidMarkAfterRestorePause(logger as Test.Logger) as Boolean {
         session.onRestore();
         Test.assert(session.restoring());
         Test.assert(!session.canAim());
-        Test.assertEqual(EMPTY, session.game.board.at(0));
+        Test.assertEqual(Stone.EMPTY, session.game.board.at(0));
         session.show();
         for (var i = 0; i < 10 && session.restoring(); ++i) { session.onRestore(); }
-        Test.assertEqual(INVALID_SAVE, session.notice);
+        Test.assert(session.notice != null);
+        Test.assertEqual(Notice.INVALID_SAVE, (session.notice as Notice).kind);
         Test.assertEqual(0, session.game.record.size());
         (new BoardInput(session)).handleKey(WatchUi.KEY_ESC);
         Test.assert(session.canAim());
@@ -79,10 +81,10 @@ function testInvalidMarkAfterRestorePause(logger as Test.Logger) as Boolean {
 
 (:test)
 function testReopenScoredSession(logger as Test.Logger) as Boolean {
-    var session = SessionFixture.open([40, PASS, PASS, AGREE]b);
+    var session = SessionFixture.open([40, Action.PASS, Action.PASS, Action.AGREE]b);
     try {
         for (var i = 0; i < 10 && session.restoring(); ++i) { session.onRestore(); }
-        Test.assertEqual(RESULT, session.game.phase);
+        Test.assertEqual(Phase.RESULT, session.game.phase);
         Test.assertEqual(162, session.game.black2);
         Test.assertEqual(15, session.game.white2);
         Test.assertEqual(2, session.game.blackPrisoners);
@@ -138,11 +140,11 @@ function testHintAimsButNeverPlays(logger as Test.Logger) as Boolean {
         input.handleKey(WatchUi.KEY_ENTER);
         Test.assert(session.aiming);
         Test.assertEqual(9, session.cursor);
-        Test.assertEqual(BLACK, session.game.turn);
+        Test.assertEqual(Stone.BLACK, session.game.turn);
         Test.assert(session.game.record.equals(original));
         Test.assert((Storage.getValue(SessionFixture.SLOT) as ByteArray).equals(original));
         input.handleKey(WatchUi.KEY_ENTER);
-        Test.assertEqual(WHITE, session.game.turn);
+        Test.assertEqual(Stone.WHITE, session.game.turn);
         Test.assertEqual(1, session.game.blackPrisoners);
     } finally {
         SessionFixture.close(session);
@@ -179,7 +181,7 @@ function testHintWhileAiming(logger as Test.Logger) as Boolean {
         input.handleKey(WatchUi.KEY_ENTER);
         Test.assert(session.canAim() && session.aiming);
         Test.assertEqual(18, session.cursor);
-        Test.assertEqual(BLACK, session.game.turn);
+        Test.assertEqual(Stone.BLACK, session.game.turn);
         Test.assert(session.game.record.equals(original));
         Test.assert((Storage.getValue(SessionFixture.SLOT) as ByteArray).equals(original));
     } finally {
@@ -190,7 +192,7 @@ function testHintWhileAiming(logger as Test.Logger) as Boolean {
 
 (:test)
 function testPassHintDoesNotEndPlay(logger as Test.Logger) as Boolean {
-    var original = [40, PASS]b;
+    var original = [40, Action.PASS]b;
     var session = SessionFixture.open(original);
     var input = new BoardInput(session);
     try {
@@ -214,11 +216,11 @@ function testPassHintDoesNotEndPlay(logger as Test.Logger) as Boolean {
         input.handleKey(WatchUi.KEY_ESC);
         Test.assert(session.canAim() && session.aiming);
         Test.assertEqual(0, session.cursor);
-        Test.assertEqual(BLACK, session.game.turn);
+        Test.assertEqual(Stone.BLACK, session.game.turn);
         Test.assert(session.game.record.equals(original));
         Test.assert((Storage.getValue(SessionFixture.SLOT) as ByteArray).equals(original));
         Test.assertEqual(1, session.game.passes);
-        Test.assertEqual(PLAY, session.game.phase);
+        Test.assertEqual(Phase.PLAY, session.game.phase);
     } finally {
         SessionFixture.close(session);
     }
@@ -227,23 +229,24 @@ function testPassHintDoesNotEndPlay(logger as Test.Logger) as Boolean {
 
 (:test)
 function testDisputedEnding(logger as Test.Logger) as Boolean {
-    var session = SessionFixture.open([40, PASS, PASS, 40]b);
+    var session = SessionFixture.open([40, Action.PASS, Action.PASS, 40]b);
     try {
         session.onRestore();
         session.onRestore();
-        session.submit(AGREE);
-        Test.assertEqual(DISPUTE, session.notice);
+        session.submit(Action.AGREE);
+        Test.assert(session.notice != null);
+        Test.assertEqual(Notice.DISPUTE, (session.notice as Notice).kind);
         Test.assertEqual(0, session.game.dead[40]);
-        Test.assertEqual(RESUME, session.game.record[4]);
+        Test.assertEqual(Action.RESUME, session.game.record[4]);
         for (var i = 0; i < SIDE; ++i) { session.onTick(); }
         Test.assertEqual(2, session.game.passes);
         (new BoardInput(session)).handleKey(WatchUi.KEY_ENTER);
         for (var j = 0; j < SIDE; ++j) { session.onTick(); }
         Test.assertEqual(3, session.game.passes);
-        Test.assertEqual(EMPTY, session.game.winner());
-        session.submit(PASS);
-        Test.assertEqual(RESULT, session.game.phase);
-        Test.assertEqual(BLACK, session.game.winner());
+        Test.assertEqual(Stone.EMPTY, session.game.winner());
+        session.submit(Action.PASS);
+        Test.assertEqual(Phase.RESULT, session.game.phase);
+        Test.assertEqual(Stone.BLACK, session.game.winner());
         Test.assertEqual(147, session.game.margin2());
         Test.assertEqual(3, session.game.blackPrisoners);
         Test.assertEqual(2, session.game.whitePrisoners);
