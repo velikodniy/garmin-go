@@ -132,22 +132,25 @@ class BoardView extends WatchUi.View {
         if (_session.canAim()) { drawCursor(dc); }
         drawPrisoners(dc, game);
         label(dc, 120, 23, status(game));
-        if (_session.notSaved) {
-            ink(dc, ACCENT);
-            label(dc, 120, 217, "Not saved");
-        } else if (_session.findingHint) {
+        if (_session.findingHint) {
             ink(dc, ACCENT);
             label(dc, 120, 217, "BACK: cancel");
+        } else if (_session.canAim() && _session.aiming) {
+            var hint;
+            if (game.phase == MARK) {
+                hint = game.board.at(_session.cursor) == EMPTY ? "Select a stone" :
+                       game.dead[_session.cursor] == 1 ? "START: unmark" : "START: mark";
+            } else {
+                hint = game.board.at(_session.cursor) == EMPTY ? "START: play" : "BACK: cancel";
+            }
+            ink(dc, ACCENT);
+            label(dc, 120, 217, hint);
+        } else if (_session.notSaved) {
+            ink(dc, ACCENT);
+            label(dc, 120, 217, "Not saved");
         } else if (_session.canAim()) {
             var hint = "Hold UP: menu";
-            if (_session.aiming) {
-                if (game.phase == MARK) {
-                    hint = game.board.at(_session.cursor) == EMPTY ? "Select a stone" :
-                           game.dead[_session.cursor] == 1 ? "START: unmark" : "START: mark";
-                } else {
-                    hint = game.board.at(_session.cursor) == EMPTY ? "START: play" : "BACK: cancel";
-                }
-            } else if (dc.getTextWidthInPixels(hint, Graphics.FONT_XTINY) > 104) {
+            if (dc.getTextWidthInPixels(hint, Graphics.FONT_XTINY) > 104) {
                 hint = "Hold UP";
             }
             ink(dc, ACCENT);
@@ -268,8 +271,14 @@ class BoardView extends WatchUi.View {
         dc.drawLine(34, 147, 206, 147);
         ink(dc, ACCENT);
         scoreRow(dc, 162, "Total", points(game.black2), points(game.white2));
-        ink(dc, LIGHT);
-        label(dc, 120, 188, "Prisoners not added");
-        label(dc, 120, 211, _session.notSaved ? "Not saved" : "START: new");
+        if (_session.notSaved) {
+            ink(dc, ACCENT);
+            label(dc, 120, 188, "Not saved");
+            ink(dc, LIGHT);
+        } else {
+            ink(dc, LIGHT);
+            label(dc, 120, 188, "Prisoners not added");
+        }
+        label(dc, 120, 211, "START: new");
     }
 }
