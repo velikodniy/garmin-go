@@ -101,7 +101,8 @@ class GoBot {
 
     private function value(p as Number) as Number {
         var f = _facts;
-        if (f.captures == 0 && (f.liberties < 2 || f.allNeighborsFriendly)) { return 0; }
+        if (f.captures == 0 && (f.liberties < 2 ||
+            (f.allNeighborsFriendly && f.friendlyGroups == 1))) { return 0; }
         var row = p / SIDE;
         var col = p % SIDE;
         var central = row >= 2 && row <= 6 && col >= 2 && col <= 6;

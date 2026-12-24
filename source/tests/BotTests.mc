@@ -34,6 +34,16 @@ function testCaptureAndRescue(logger as Test.Logger) as Boolean {
 }
 
 (:test)
+function testRescueByConnectingGroups(logger as Test.Logger) as Boolean {
+    // Black 1 has one liberty. Joining 9 and 18 at 0 is the only rescue.
+    var g = Fixtures.play([1, 2, 18, 40, 9, 10]b);
+    Test.assertEqual(0, BotFixture.scan(g));
+    Test.assertEqual(OK, g.apply(0));
+    Test.assertEqual(2, g.board.libertiesAt(1));
+    return true;
+}
+
+(:test)
 function testCaptureBeforeRescue(logger as Test.Logger) as Boolean {
     // White can extend at 10, but taking the corner at 9 comes first.
     var g = Fixtures.play([2, 1, 0]b);
