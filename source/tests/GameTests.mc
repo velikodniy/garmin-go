@@ -170,6 +170,17 @@ function testReplayAgreementAndDispute(logger as Test.Logger) as Boolean {
 }
 
 (:test)
+function testReplayShippedV1Record(logger as Test.Logger) as Boolean {
+    // game.v1 bytes: 81 pass, 82 resume, 83 agree. Do not use current constants.
+    var g = Fixtures.restore([40, 41, 81, 81, 40, 82, 0, 39, 81, 81, 83]b) as GoGame;
+    Test.assertEqual(RESULT, g.phase);
+    Test.assertEqual(0, g.dead[40]);
+    Test.assertEqual(4, g.black2);
+    Test.assertEqual(19, g.white2);
+    return true;
+}
+
+(:test)
 function testInvalidRecords(logger as Test.Logger) as Boolean {
     Test.assertEqual(BLACK, (Fixtures.restore([]b) as GoGame).turn);
     Test.assert(Fixtures.restore([40, 40]b) == null);
