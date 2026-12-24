@@ -24,6 +24,7 @@ class GoBot {
     private var _count as Number = 0;
     private var _line as Number = 0;
     private var _bestScore as Number = 0;
+    private var _passLoss as Number = 0;
     private var _after as BoardSnapshot?;
     private var _counter as Number = 0;
 
@@ -45,21 +46,28 @@ class GoBot {
         var end = _next + SIDE;
         var after = _after;
         if (after == null) {
+            var other = opponent(_color);
             for (; _next < end; ++_next) {
+                if (_board.at(_next) != EMPTY) { continue; }
                 if (_board.probe(_color, _next, _facts) == OK) {
                     consider(_next, value(_next));
+                }
+                if (_level == Difficulty.HARD &&
+                    _board.probeAfterPass(other, _next, _facts) == OK) {
+                    var passLoss = replyValue(_facts);
+                    if (passLoss > _passLoss) { _passLoss = passLoss; }
                 }
             }
         } else {
             var other = opponent(_color);
             for (; _next < end; ++_next) {
                 if (_board.probeReply(after, other, _next, _facts) != OK) { continue; }
-                var loss = tacticalValue(_facts);
+                var loss = replyValue(_facts);
                 if (loss > _counter) { _counter = loss; }
             }
         }
         if (_next < POINTS) { return false; }
-        if (_level != Difficulty.HARD || _count < 2) { return true; }
+        if (_level != Difficulty.HARD || _count == 0) { return true; }
         if (after != null) {
             _scores[_line] -= _counter * UNIT;
             if (_line == 0 || _scores[_line] > _bestScore) {
@@ -105,6 +113,12 @@ class GoBot {
         return score;
     }
 
+    private function replyValue(f as MoveFacts) as Number {
+        var score = tacticalValue(f);
+        if (f.liberties >= 2) { score += 32 * f.rescues; }
+        return score;
+    }
+
     private function value(p as Number) as Number {
         var f = _facts;
         if (f.captures == 0 && (f.liberties < 2 ||
@@ -135,6 +149,9 @@ class GoBot {
 
     function choice() as Number {
         if (_count == 0) { return PASS; }
+        if (_level == Difficulty.HARD && _line > 0 && _bestScore < -_passLoss * UNIT) {
+            return PASS;
+        }
         var limit = _line > 0 ? _line : _count;
         var best = 0;
         for (var i = 1; i < limit; ++i) {

@@ -331,6 +331,11 @@ class Board {
         return evaluate(after.cells, after.hash, _hash, color, p, facts, false);
     }
 
+    // Immediate ko clears on a pass; situational superko history remains intact.
+    function probeAfterPass(color as Number, p as Number, facts as MoveFacts) as Number {
+        return evaluate(_cells, _hash, null, color, p, facts, false);
+    }
+
     private function evaluate(cells as ByteArray, baseHash as Long, previousHash as Long?,
                               color as Number, p as Number, facts as MoveFacts,
                               keep as Boolean) as Number {
