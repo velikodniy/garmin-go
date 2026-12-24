@@ -47,7 +47,7 @@ class HintNotice {
         if (facts.rescues > 0) { return "Save a group with just one liberty."; }
         if (facts.threats > 1) { return "Leave groups with one liberty each."; }
         if (facts.threats > 0) { return "Atari: leave a group just one liberty."; }
-        if (facts.pockets > 0) { return "Surround an empty point for eye space."; }
+        if (facts.pockets > 0 && facts.liberties >= 3) { return "Surround an empty point for eye space."; }
         if (facts.reinforces && facts.liberties >= 3) { return "Give a group more than two liberties."; }
         if (facts.friendlyGroups > 1) { return "Join your groups to share liberties."; }
         return "This move gives your group " + facts.liberties + " liberties.";
