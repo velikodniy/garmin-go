@@ -33,6 +33,7 @@ class MoveFacts {
 class GroupInfo {
     var soleLiberty as Number = -1;
     var adjacentAtari as Boolean = false;
+    var enclosedDead as Boolean = false;
 }
 
 class Area {
@@ -125,14 +126,89 @@ class Board {
         paint(dead, 1 - dead[p]);
     }
 
+    private function externalLiberties(start as Number, pocket as ByteArray) as Number {
+        ++_stamp;
+        if (_stamp > 255) {
+            for (var i = 0; i < POINTS; ++i) { _seen[i] = 0; }
+            _stamp = 1;
+        }
+        var color = _cells[start];
+        _queue[0] = start;
+        _seen[start] = _stamp;
+        _size = 1;
+        var ext = 0;
+        for (var head = 0; head < _size; ++head) {
+            var adjacent = _neighbors[_queue[head]];
+            for (var j = 0; j < adjacent.size(); ++j) {
+                var q = adjacent[j];
+                if (_seen[q] == _stamp) { continue; }
+                _seen[q] = _stamp;
+                var value = _cells[q];
+                if (value == color) {
+                    _queue[_size] = q;
+                    ++_size;
+                } else if (value == EMPTY && pocket[q] != 1) {
+                    ++ext;
+                }
+            }
+        }
+        return ext;
+    }
+
+    // A group trapped inside a pocket of at most five points (too small for
+    // two eyes) bordered solely by healthy enemy strings is unconditionally dead.
+    private function isEnclosedDead(defender as Number) as Boolean {
+        if (_size > 4) { return false; }
+        for (var i = 0; i < POINTS; ++i) { _trial[i] = 0; }
+        var pocket = new [5]b;
+        var count = _size;
+        for (var g = 0; g < _size; ++g) {
+            pocket[g] = _queue[g];
+            _trial[_queue[g]] = 1;
+        }
+        var hasEnemy = false;
+        for (var head = 0; head < count; ++head) {
+            var adjacent = _neighbors[pocket[head]];
+            for (var j = 0; j < adjacent.size(); ++j) {
+                var q = adjacent[j];
+                if (_trial[q] != 0) { continue; }
+                var value = _cells[q];
+                if (value == EMPTY) {
+                    if (count == 5) { return false; }
+                    _trial[q] = 1;
+                    pocket[count] = q;
+                    ++count;
+                } else if (value == defender) {
+                    return false;
+                } else {
+                    _trial[q] = 2;
+                    hasEnemy = true;
+                }
+            }
+        }
+        if (!hasEnemy) { return false; }
+        for (var s = 0; s < POINTS; ++s) {
+            if (_trial[s] != 2) { continue; }
+            if (externalLiberties(s, _trial) < 2) { return false; }
+            paint(_trial, 0);
+        }
+        return true;
+    }
+
     function inspectGroup(p as Number, visited as ByteArray) as GroupInfo {
         var info = new GroupInfo();
         walk(_cells, p);
         paint(visited, 1);
-        if (_liberties == 1) { info.soleLiberty = _lastLiberty; }
+        var defender = _cells[p];
+        var enemy = opponent(defender);
+        if (_liberties == 1) {
+            info.soleLiberty = _lastLiberty;
+        } else if (_liberties >= 2) {
+            info.enclosedDead = isEnclosedDead(defender);
+            return info;
+        }
 
         // Save the boundary before reusing the queue to check enemy strings.
-        var enemy = opponent(_cells[p]);
         for (var i = 0; i < POINTS; ++i) { _trial[i] = 0; }
         for (var j = 0; j < _size; ++j) {
             var adjacent = _neighbors[_queue[j]];

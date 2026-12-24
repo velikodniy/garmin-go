@@ -31,9 +31,11 @@ class GoBot {
         _board = game.board;
         _color = game.turn;
         // Don't recommend ending a quiet but losing game just because the
-        // opponent passed. Easy retains its beginner-friendly passing policy.
+        // opponent passed, and on Medium/Hard follow through after a dispute
+        // instead of immediately passing back. Easy keeps its beginner policy.
         _skipQuietMoves = game.passes > 0 &&
-                          (level == Difficulty.EASY || game.leadingColor() == _color);
+                          (level == Difficulty.EASY ||
+                           (game.passes != 2 && game.leadingColor() == _color));
         _level = level;
     }
 
@@ -149,6 +151,7 @@ class GoBot {
         for (var p = 0; p < POINTS; ++p) {
             if (game.dead[p] == 0 || visited[p] != 0) { continue; }
             var group = board.inspectGroup(p, visited);
+            if (group.enclosedDead) { continue; }
             var q = group.soleLiberty;
             if (q < 0 || group.adjacentAtari) { return false; }
             var defender = board.at(p);
