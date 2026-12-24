@@ -27,6 +27,15 @@ class HintNotice {
     function reason() as Number { return _reason; }
     function liberties() as Number { return _liberties; }
 
+    static function fromBot(bot as GoBot) as HintNotice {
+        var point = bot.choice();
+        var facts = bot.choiceFacts();
+        if (point == Action.PASS || facts == null) {
+            return new HintNotice(null, HintReason.PASS, 0);
+        }
+        return new HintNotice(point, classify(facts), facts.liberties);
+    }
+
     static function fromChoice(game as GoGame, point as Number) as Number or HintNotice {
         if (point == Action.PASS) {
             return new HintNotice(null, HintReason.PASS, 0);

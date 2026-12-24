@@ -214,14 +214,12 @@ class GameSession {
         var bot = _bot as GoBot;
         if (!bot.step()) { return; }
         stopScan();
-        var point = bot.choice();
         if (findingHint) {
             findingHint = false;
-            var outcome = HintNotice.fromChoice(game, point);
-            notice = outcome instanceof HintNotice ? Notice.fromHint(outcome) : Notice.fromStatus(outcome);
+            notice = Notice.fromHint(HintNotice.fromBot(bot));
             WatchUi.requestUpdate();
         } else {
-            submit(point);
+            submit(bot.choice());
         }
     }
 }

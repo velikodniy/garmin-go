@@ -21,6 +21,7 @@ class GoBot {
     private var _next as Number = 0;
     private var _moves as ByteArray = new [LINES]b;
     private var _scores as Array<Number> = new Array<Number>[LINES];
+    private var _moveFacts as Array<MoveFacts> = new Array<MoveFacts>[LINES];
     private var _count as Number = 0;
     private var _line as Number = 0;
     private var _bestScore as Number = 0;
@@ -38,6 +39,9 @@ class GoBot {
                           (level == Difficulty.EASY ||
                            (game.passes != 2 && game.leadingColor() == _color));
         _level = level;
+        for (var i = 0; i < LINES; ++i) {
+            _moveFacts[i] = new MoveFacts();
+        }
     }
 
     // One row per tick. Hard reads the strongest tactical reply to up to
@@ -92,13 +96,17 @@ class GoBot {
         if (i == limit && weight <= _scores[i - 1]) { return; }
         if (i < limit) { ++_count; }
         else { --i; }
+        var slot = _moveFacts[i];
         while (i > 0 && weight > _scores[i - 1]) {
             _scores[i] = _scores[i - 1];
             _moves[i] = _moves[i - 1];
+            _moveFacts[i] = _moveFacts[i - 1];
             --i;
         }
+        slot.copyFrom(_facts);
         _scores[i] = weight;
         _moves[i] = p;
+        _moveFacts[i] = slot;
     }
 
     // Use the same scale on both plies. A threat is not a capture, and a
@@ -147,17 +155,27 @@ class GoBot {
         return score + 1;
     }
 
-    function choice() as Number {
-        if (_count == 0) { return Action.PASS; }
+    private function bestIndex() as Number {
+        if (_count == 0) { return -1; }
         if (_level == Difficulty.HARD && _line > 0 && _bestScore < -_passLoss * UNIT) {
-            return Action.PASS;
+            return -1;
         }
         var limit = _line > 0 ? _line : _count;
         var best = 0;
         for (var i = 1; i < limit; ++i) {
             if (_scores[i] > _scores[best]) { best = i; }
         }
-        return _moves[best];
+        return best;
+    }
+
+    function choice() as Number {
+        var best = bestIndex();
+        return best < 0 ? Action.PASS : _moves[best];
+    }
+
+    function choiceFacts() as MoveFacts? {
+        var best = bestIndex();
+        return best < 0 ? null : _moveFacts[best];
     }
 
     // Judge proposed marks on the original board, independently of difficulty.

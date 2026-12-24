@@ -35,6 +35,20 @@ class MoveFacts {
     var reinforces as Boolean = false;
     var touchesEnemy as Boolean = false;
     var allNeighborsFriendly as Boolean = false;
+
+    function copyFrom(other as MoveFacts) as Void {
+        captures = other.captures;
+        liberties = other.liberties;
+        rescues = other.rescues;
+        threats = other.threats;
+        friendlyGroups = other.friendlyGroups;
+        openNeighbors = other.openNeighbors;
+        pockets = other.pockets;
+        pressure = other.pressure;
+        reinforces = other.reinforces;
+        touchesEnemy = other.touchesEnemy;
+        allNeighborsFriendly = other.allNeighborsFriendly;
+    }
 }
 
 class GroupInfo {
@@ -65,6 +79,7 @@ class BoardSnapshot {
 
 class Board {
     private static var _sharedZobrist as Array<Long>?;
+    private static var _sharedNeighbors as Array<ByteArray>?;
 
     private var _cells as ByteArray = new [POINTS]b;
     private var _hash as Long = 0l;
@@ -72,7 +87,7 @@ class Board {
     private var _blackHistory as Dictionary<Long, Boolean> = {};
     private var _whiteHistory as Dictionary<Long, Boolean> = {};
     private var _zobrist as Array<Long>;
-    private var _neighbors as Array<ByteArray> = new Array<ByteArray>[POINTS];
+    private var _neighbors as Array<ByteArray>;
     private var _trial as ByteArray = new [POINTS]b;
     private var _scratch as ByteArray = new [POINTS]b;
     private var _trialHash as Long = 0l;
@@ -112,16 +127,25 @@ class Board {
         return table;
     }
 
-    function initialize() {
-        _zobrist = zobristTable();
+    private static function neighborTable() as Array<ByteArray> {
+        var table = _sharedNeighbors;
+        if (table != null) { return table; }
+        table = new Array<ByteArray>[POINTS];
         for (var p = 0; p < POINTS; ++p) {
             var adjacent = []b;
             if (p >= SIDE) { adjacent.add(p - SIDE); }
             if (p < POINTS - SIDE) { adjacent.add(p + SIDE); }
             if (p % SIDE != 0) { adjacent.add(p - 1); }
             if (p % SIDE != SIDE - 1) { adjacent.add(p + 1); }
-            _neighbors[p] = adjacent;
+            table[p] = adjacent;
         }
+        _sharedNeighbors = table;
+        return table;
+    }
+
+    function initialize() {
+        _zobrist = zobristTable();
+        _neighbors = neighborTable();
     }
 
     function at(p as Number) as Number {
@@ -139,6 +163,7 @@ class Board {
         _seen[start] = _stamp;
         _size = 1;
         _liberties = 0;
+        _lastLiberty = -1;
         _borders = 0;
         for (var head = 0; head < _size; ++head) {
             var adjacent = _neighbors[_queue[head]];
