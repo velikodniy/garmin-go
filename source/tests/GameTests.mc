@@ -74,7 +74,7 @@ function testWhitePassesLast(logger as Test.Logger) as Boolean {
     var empty = Fixtures.play([Action.PASS, Action.PASS, Action.AGREE]b);
     Test.assertEqual(1, empty.blackPrisoners);
     Test.assertEqual(1, empty.whitePrisoners);
-    Test.assertEqual(81, (empty.area as Area).neutral);
+    Test.assertEqual(81, (empty.area as Area).neutral());
     Test.assertEqual(0, empty.black2);
     Test.assertEqual(15, empty.white2);
     return true;
@@ -95,7 +95,7 @@ function testAreaWithNeutralColumn(logger as Test.Logger) as Boolean {
     Test.assertEqual(9, area.whiteStones);
     Test.assertEqual(45, area.blackTerritory);
     Test.assertEqual(9, area.whiteTerritory);
-    Test.assertEqual(9, area.neutral);
+    Test.assertEqual(9, area.neutral());
     Test.assertEqual(108, g.black2);
     Test.assertEqual(51, g.white2);
     return true;
@@ -283,7 +283,7 @@ function testSharedLibertyAndEyes(logger as Test.Logger) as Boolean {
     Test.assertEqual(MoveStatus.OK, g.apply(Action.PASS));
     Test.assertEqual(MoveStatus.OK, g.apply(Action.AGREE));
     var area = g.area as Area;
-    Test.assertEqual(1, area.neutral);
+    Test.assertEqual(1, area.neutral());
     Test.assertEqual(1, area.blackTerritory);
     Test.assertEqual(1, area.whiteTerritory);
     Test.assertEqual(80, g.black2);

@@ -36,16 +36,6 @@ class HintNotice {
         return new HintNotice(point, classify(facts), facts.liberties);
     }
 
-    static function fromChoice(game as GoGame, point as Number) as Number or HintNotice {
-        if (point == Action.PASS) {
-            return new HintNotice(null, HintReason.PASS, 0);
-        }
-        var facts = new MoveFacts();
-        var status = game.board.probe(game.turn, point, facts);
-        if (status != MoveStatus.OK) { return status; }
-        return new HintNotice(point, classify(facts), facts.liberties);
-    }
-
     static function classify(facts as MoveFacts) as Number {
         if (facts.captures > 0) { return HintReason.CAPTURE; }
         if (facts.rescues > 0) { return HintReason.RESCUE; }

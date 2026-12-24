@@ -260,7 +260,9 @@ class BoardView extends WatchUi.View {
             ink(dc, LIGHT);
         } else {
             ink(dc, LIGHT);
-            label(dc, cx, (h * 188) / 240, str(Rez.Strings.ResultPrisonersNotAdded));
+            var prisoners = Lang.format(str(Rez.Strings.ResultPrisonersSummary),
+                                        [game.blackPrisoners.toString(), game.whitePrisoners.toString()]);
+            label(dc, cx, (h * 188) / 240, prisoners);
         }
         label(dc, cx, (h * 211) / 240, str(Rez.Strings.ResultStartNew));
     }

@@ -84,6 +84,6 @@
     <string id="ResultTerritory">Territory</string>
     <string id="ResultKomi">Komi</string>
     <string id="ResultTotal">Total</string>
-    <string id="ResultPrisonersNotAdded">Prisoners not added</string>
+    <string id="ResultPrisonersSummary">Prisoners $1$-$2$ (0 pts)</string>
     <string id="ResultStartNew">START: new</string>
 </resources>

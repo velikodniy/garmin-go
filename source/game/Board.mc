@@ -64,7 +64,10 @@ class Area {
     var whiteTerritory as Number = 0;
     var blackRemoved as Number = 0;
     var whiteRemoved as Number = 0;
-    var neutral as Number = 0;
+
+    function neutral() as Number {
+        return POINTS - blackStones - whiteStones - blackTerritory - whiteTerritory;
+    }
 }
 
 class BoardSnapshot {
@@ -504,7 +507,6 @@ class Board {
             paint(counted, 1);
             if (_borders == Stone.BLACK) { area.blackTerritory += _size; }
             else if (_borders == Stone.WHITE) { area.whiteTerritory += _size; }
-            else { area.neutral += _size; }
         }
         return area;
     }
