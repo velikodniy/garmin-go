@@ -23,6 +23,7 @@ class GoBot {
     private var _scores as Array<Number> = new Array<Number>[LINES];
     private var _count as Number = 0;
     private var _line as Number = 0;
+    private var _bestScore as Number = 0;
     private var _after as ByteArray?;
     private var _counter as Number = 0;
 
@@ -59,11 +60,14 @@ class GoBot {
         if (_level != Difficulty.HARD || _count < 2) { return true; }
         if (after != null) {
             _scores[_line] -= _counter * UNIT;
+            if (_line == 0 || _scores[_line] > _bestScore) {
+                _bestScore = _scores[_line];
+            }
             ++_line;
         }
         // Unread moves are ordered by their best possible score: a reply
-        // can only lower it. Stop if the last line already beats them all.
-        if (_line == _count || (_line > 0 && _scores[_line - 1] >= _scores[_line])) { return true; }
+        // can only lower it. Stop if the best read line already beats them all.
+        if (_line == _count || (_line > 0 && _bestScore >= _scores[_line])) { return true; }
         _after = _board.preview(_color, _moves[_line], _facts);
         _next = 0;
         _counter = 0;
@@ -129,8 +133,9 @@ class GoBot {
 
     function choice() as Number {
         if (_count == 0) { return PASS; }
+        var limit = _line > 0 ? _line : _count;
         var best = 0;
-        for (var i = 1; i < _count; ++i) {
+        for (var i = 1; i < limit; ++i) {
             if (_scores[i] > _scores[best]) { best = i; }
         }
         return _moves[best];
