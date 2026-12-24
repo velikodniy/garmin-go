@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.WatchUi;
 
 class Notice {
     static const STATUS = 0;
@@ -30,5 +31,29 @@ class Notice {
 
     static function fromHint(hintNotice as HintNotice) as Notice {
         return new Notice(HINT, MoveStatus.OK, hintNotice);
+    }
+
+    static function hintText(hintNotice as HintNotice) as String {
+        switch (hintNotice.reason()) {
+            case HintReason.PASS:
+                return WatchUi.loadResource(Rez.Strings.HintPass) as String;
+            case HintReason.CAPTURE:
+                return WatchUi.loadResource(Rez.Strings.HintCapture) as String;
+            case HintReason.RESCUE:
+                return WatchUi.loadResource(Rez.Strings.HintRescue) as String;
+            case HintReason.MULTI_ATARI:
+                return WatchUi.loadResource(Rez.Strings.HintMultiAtari) as String;
+            case HintReason.ATARI:
+                return WatchUi.loadResource(Rez.Strings.HintAtari) as String;
+            case HintReason.POCKET:
+                return WatchUi.loadResource(Rez.Strings.HintPocket) as String;
+            case HintReason.REINFORCE:
+                return WatchUi.loadResource(Rez.Strings.HintReinforce) as String;
+            case HintReason.CONNECT:
+                return WatchUi.loadResource(Rez.Strings.HintConnect) as String;
+            default:
+                return Lang.format(WatchUi.loadResource(Rez.Strings.HintLiberties) as String,
+                                   [hintNotice.liberties().toString()]);
+        }
     }
 }

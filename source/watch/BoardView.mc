@@ -14,14 +14,22 @@ class BoardView extends WatchUi.View {
         _session = session;
     }
 
+    function onLayout(dc as Graphics.Dc) as Void {
+        BoardLayout.configure(dc.getWidth(), dc.getHeight());
+    }
+
     function onShow() as Void { _session.show(); }
     function onHide() as Void { _session.hide(); }
+
+    private function str(id as ResourceId) as String {
+        return WatchUi.loadResource(id) as String;
+    }
 
     function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(LIGHT, INK);
         dc.clear();
         if (_session.restoring()) {
-            label(dc, 120, 120, "Restoring game...");
+            label(dc, BoardLayout.centerX, BoardLayout.centerY, str(Rez.Strings.StatusRestoring));
         } else if (_session.notice != null) {
             drawNotice(dc, _session.notice as Notice);
         } else if (_session.isFinished()) {
@@ -40,38 +48,50 @@ class BoardView extends WatchUi.View {
     }
 
     private function drawPrisoners(dc as Graphics.Dc, game as GoGame) as Void {
+        var leftX = BoardLayout.edgeX / 2 - 1;
+        var rightX = BoardLayout.width - leftX;
+        var titleY = BoardLayout.centerY - (BoardLayout.height / 20);
+        var countY = BoardLayout.centerY + (BoardLayout.height / 24);
         ink(dc, LIGHT);
-        label(dc, 18, 108, "B");
-        label(dc, 18, 130, game.blackPrisoners.toString());
-        label(dc, 222, 108, "W");
-        label(dc, 222, 130, game.whitePrisoners.toString());
+        label(dc, leftX, titleY, str(Rez.Strings.LabelBlackShort));
+        label(dc, leftX, countY, game.blackPrisoners.toString());
+        label(dc, rightX, titleY, str(Rez.Strings.LabelWhiteShort));
+        label(dc, rightX, countY, game.whitePrisoners.toString());
     }
 
     private function drawBoard(dc as Graphics.Dc, game as GoGame) as Void {
+        var topY = BoardLayout.edgeY / 2 + 4;
+        var bottomY = BoardLayout.height - topY;
+        var stoneR = (BoardLayout.step * 7) / 18;
+        var markHalf = stoneR > 3 ? stoneR - 3 : 2;
+
         ink(dc, Graphics.COLOR_LT_GRAY);
-        dc.fillRectangle(38, 38, 165, 165);
+        dc.fillRectangle(BoardLayout.edgeX - 1, BoardLayout.edgeY - 1,
+                         BoardLayout.limitX - BoardLayout.edgeX + 3,
+                         BoardLayout.limitY - BoardLayout.edgeY + 3);
         ink(dc, INK);
         for (var i = 0; i < SIDE; ++i) {
-            var pos = BoardLayout.pixel(i);
-            dc.drawLine(BoardLayout.FIRST, pos, BoardLayout.LAST, pos);
-            dc.drawLine(pos, BoardLayout.FIRST, pos, BoardLayout.LAST);
+            var px = BoardLayout.pixelX(i);
+            var py = BoardLayout.pixelY(i);
+            dc.drawLine(BoardLayout.firstX, py, BoardLayout.lastX, py);
+            dc.drawLine(px, BoardLayout.firstY, px, BoardLayout.lastY);
         }
         for (var p = 0; p < POINTS; ++p) {
             var color = game.stoneAt(p);
             if (color == Stone.EMPTY) { continue; }
-            var x = BoardLayout.pixel(p % SIDE);
-            var y = BoardLayout.pixel(p / SIDE);
+            var x = BoardLayout.pixelX(p % SIDE);
+            var y = BoardLayout.pixelY(p / SIDE);
             ink(dc, INK);
-            dc.fillCircle(x, y, 7);
+            dc.fillCircle(x, y, stoneR);
             if (color == Stone.WHITE) {
                 ink(dc, LIGHT);
-                dc.fillCircle(x, y, 6);
+                dc.fillCircle(x, y, stoneR - 1);
             }
             ink(dc, color == Stone.WHITE ? INK : LIGHT);
             if (game.isDead(p)) {
                 dc.setPenWidth(2);
-                dc.drawLine(x - 4, y - 4, x + 4, y + 4);
-                dc.drawLine(x + 4, y - 4, x - 4, y + 4);
+                dc.drawLine(x - markHalf, y - markHalf, x + markHalf, y + markHalf);
+                dc.drawLine(x + markHalf, y - markHalf, x - markHalf, y + markHalf);
                 dc.setPenWidth(1);
             } else if (game.last == p) {
                 dc.fillCircle(x, y, 2);
@@ -79,118 +99,126 @@ class BoardView extends WatchUi.View {
         }
         if (_session.canAim()) { drawCursor(dc); }
         drawPrisoners(dc, game);
-        label(dc, 120, 23, status(game));
+        ink(dc, LIGHT);
+        label(dc, BoardLayout.centerX, topY, status(game));
         if (_session.findingHint) {
             ink(dc, ACCENT);
-            label(dc, 120, 217, "BACK: cancel");
+            label(dc, BoardLayout.centerX, bottomY, str(Rez.Strings.PromptBackCancel));
         } else if (_session.canAim() && _session.aiming) {
             var hint;
             if (_session.isMarking()) {
-                hint = _session.cursorStone() == Stone.EMPTY ? "Select a stone" :
-                       _session.cursorDead() ? "START: unmark" : "START: mark";
+                hint = _session.cursorStone() == Stone.EMPTY ? str(Rez.Strings.PromptSelectStone) :
+                       _session.cursorDead() ? str(Rez.Strings.PromptStartUnmark) : str(Rez.Strings.PromptStartMark);
             } else {
-                hint = _session.cursorStone() == Stone.EMPTY ? "START: play" : "BACK: cancel";
+                hint = _session.cursorStone() == Stone.EMPTY ? str(Rez.Strings.PromptStartPlay) : str(Rez.Strings.PromptBackCancel);
             }
             ink(dc, ACCENT);
-            label(dc, 120, 217, hint);
+            label(dc, BoardLayout.centerX, bottomY, hint);
         } else if (_session.notSaved) {
             ink(dc, ACCENT);
-            label(dc, 120, 217, "Not saved");
+            label(dc, BoardLayout.centerX, bottomY, str(Rez.Strings.PromptNotSaved));
         } else if (_session.canAim()) {
-            var hint = "Hold UP: menu";
-            if (dc.getTextWidthInPixels(hint, Graphics.FONT_XTINY) > 104) {
-                hint = "Hold UP";
+            var hint = str(Rez.Strings.PromptHoldUpMenu);
+            if (dc.getTextWidthInPixels(hint, Graphics.FONT_XTINY) > (BoardLayout.width * 13) / 30) {
+                hint = str(Rez.Strings.PromptHoldUp);
             }
             ink(dc, ACCENT);
-            label(dc, 120, 217, hint);
+            label(dc, BoardLayout.centerX, bottomY, hint);
         }
     }
 
     private function drawCursor(dc as Graphics.Dc) as Void {
-        var y = BoardLayout.pixel(_session.cursor / SIDE);
+        var y = BoardLayout.pixelY(_session.cursor / SIDE);
         if (!_session.aiming) {
+            var markerW = BoardLayout.step / 2;
             ink(dc, ACCENT);
-            dc.fillRectangle(31, y - 2, 9, 5);
-            dc.fillRectangle(201, y - 2, 9, 5);
+            dc.fillRectangle(BoardLayout.edgeX - markerW + 1, y - 2, markerW, 5);
+            dc.fillRectangle(BoardLayout.limitX, y - 2, markerW, 5);
             return;
         }
-        var x = BoardLayout.pixel(_session.cursor % SIDE);
+        var x = BoardLayout.pixelX(_session.cursor % SIDE);
+        var arm = BoardLayout.step / 2 - 1;
+        var tip = arm / 2;
         ink(dc, 0x0000AA);
         dc.setPenWidth(2);
         for (var dx = -1; dx <= 1; dx += 2) {
             for (var dy = -1; dy <= 1; dy += 2) {
-                dc.drawLine(x + 8 * dx, y + 8 * dy, x + 4 * dx, y + 8 * dy);
-                dc.drawLine(x + 8 * dx, y + 8 * dy, x + 8 * dx, y + 4 * dy);
+                dc.drawLine(x + arm * dx, y + arm * dy, x + tip * dx, y + arm * dy);
+                dc.drawLine(x + arm * dx, y + arm * dy, x + arm * dx, y + tip * dy);
             }
         }
         dc.setPenWidth(1);
     }
 
     private function status(game as GoGame) as String {
-        if (_session.findingHint) { return "Finding hint..."; }
+        if (_session.findingHint) { return str(Rez.Strings.StatusFindingHint); }
         if (_session.aiming && _session.cursorStone() != Stone.EMPTY) {
             var n = _session.cursorLiberties();
-            return n == 1 ? "1 liberty" : n + " liberties";
+            return n == 1 ? str(Rez.Strings.StatusOneLiberty) :
+                   Lang.format(str(Rez.Strings.StatusLiberties), [n.toString()]);
         }
-        if (_session.isMarking()) { return "Mark dead"; }
-        if (game.turn == Stone.WHITE) { return "White..."; }
-        if (game.passes == 2) { return "Play resumed"; }
-        return game.passes > 0 ? "White passed" : "You: Black";
+        if (_session.isMarking()) { return str(Rez.Strings.StatusMarkDead); }
+        if (game.turn == Stone.WHITE) { return str(Rez.Strings.StatusWhiteTurn); }
+        if (game.passes == 2) { return str(Rez.Strings.StatusPlayResumed); }
+        return game.passes > 0 ? str(Rez.Strings.StatusWhitePassed) : str(Rez.Strings.StatusYouBlack);
     }
 
     private function drawNotice(dc as Graphics.Dc, notice as Notice) as Void {
-        var title = "Not allowed";
-        var text = "Choose another action";
-        var prompt = "START or BACK";
+        var title = str(Rez.Strings.NoticeNotAllowedTitle);
+        var text = str(Rez.Strings.NoticeNotAllowedText);
+        var prompt = str(Rez.Strings.NoticePromptDismiss);
         if (notice.kind == Notice.HINT) {
             var hint = notice.hint as HintNotice;
-            title = "Hint";
-            text = hint.text();
-            if (hint.target() != null) { prompt = "START: show move"; }
+            title = str(Rez.Strings.NoticeHintTitle);
+            text = Notice.hintText(hint);
+            if (hint.target() != null) { prompt = str(Rez.Strings.NoticePromptShowMove); }
         } else if (notice.kind == Notice.DISPUTE) {
-            title = "No agreement";
-            text = "Play it out";
+            title = str(Rez.Strings.NoticeDisputeTitle);
+            text = str(Rez.Strings.NoticeDisputeText);
         } else if (notice.kind == Notice.INVALID_SAVE) {
-            title = "Invalid save";
-            text = "Starting a new game";
+            title = str(Rez.Strings.NoticeInvalidSaveTitle);
+            text = str(Rez.Strings.NoticeInvalidSaveText);
         } else {
             switch (notice.code) {
                 case MoveStatus.OCCUPIED:
-                    title = "Occupied";
-                    text = "Choose an empty point";
+                    title = str(Rez.Strings.NoticeOccupiedTitle);
+                    text = str(Rez.Strings.NoticeOccupiedText);
                     break;
                 case MoveStatus.SUICIDE:
-                    title = "Suicide";
-                    text = "Your group would have no liberties after captures";
+                    title = str(Rez.Strings.NoticeSuicideTitle);
+                    text = str(Rez.Strings.NoticeSuicideText);
                     break;
                 case MoveStatus.KO:
-                    title = "Ko";
-                    text = "Taking back now repeats the board";
+                    title = str(Rez.Strings.NoticeKoTitle);
+                    text = str(Rez.Strings.NoticeKoText);
                     break;
                 case MoveStatus.SUPERKO:
-                    title = "Superko";
-                    text = "You made this board earlier";
+                    title = str(Rez.Strings.NoticeSuperkoTitle);
+                    text = str(Rez.Strings.NoticeSuperkoText);
                     break;
                 case MoveStatus.NO_STONE:
-                    title = "No stone";
-                    text = "Select a group to mark";
+                    title = str(Rez.Strings.NoticeNoStoneTitle);
+                    text = str(Rez.Strings.NoticeNoStoneText);
                     break;
             }
         }
+        var cx = BoardLayout.centerX;
+        var h = BoardLayout.height;
         ink(dc, ACCENT);
-        dc.drawText(120, 55, Graphics.FONT_SMALL, title, CENTERED);
+        dc.drawText(cx, (h * 55) / 240, Graphics.FONT_SMALL, title, CENTERED);
         ink(dc, LIGHT);
         if (notice.kind != Notice.INVALID_SAVE) { drawPrisoners(dc, _session.game); }
-        var width = BoardLayout.LIMIT - BoardLayout.EDGE;
+        var boxWidth = BoardLayout.limitX - BoardLayout.edgeX;
+        var boxHeight = (h * 100) / 240;
         var font = Graphics.FONT_TINY;
-        var lines = Graphics.fitTextToArea(text, font, width, 100, false);
+        var lines = Graphics.fitTextToArea(text, font, boxWidth, boxHeight, false);
         if (lines == null) {
             font = Graphics.FONT_XTINY;
-            lines = Graphics.fitTextToArea(text, font, width, 100, false);
+            lines = Graphics.fitTextToArea(text, font, boxWidth, boxHeight, false);
         }
-        dc.drawText(120, 120, font, lines != null ? lines : text, CENTERED);
-        label(dc, 120, 191, prompt);
-        if (_session.notSaved) { label(dc, 120, 214, "Not saved"); }
+        dc.drawText(cx, BoardLayout.centerY, font, lines != null ? lines : text, CENTERED);
+        label(dc, cx, (h * 191) / 240, prompt);
+        if (_session.notSaved) { label(dc, cx, (h * 214) / 240, str(Rez.Strings.PromptNotSaved)); }
     }
 
     private function points(twice as Number) as String {
@@ -199,33 +227,41 @@ class BoardView extends WatchUi.View {
 
     private function scoreRow(dc as Graphics.Dc, y as Number, name as String,
                               black as String, white as String) as Void {
-        dc.drawText(32, y, Graphics.FONT_XTINY, name, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        label(dc, 131, y, black);
-        label(dc, 184, y, white);
+        var w = BoardLayout.width;
+        dc.drawText((w * 32) / 240, y, Graphics.FONT_XTINY, name,
+                    Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        label(dc, (w * 131) / 240, y, black);
+        label(dc, (w * 184) / 240, y, white);
     }
 
     private function drawResult(dc as Graphics.Dc, game as GoGame) as Void {
+        var w = BoardLayout.width;
+        var h = BoardLayout.height;
+        var cx = BoardLayout.centerX;
         var area = game.area as Area;
-        var winner = (game.winner() == Stone.BLACK ? "You win by " : "White wins by ") + points(game.margin2());
+        var winnerFmt = game.winner() == Stone.BLACK ? str(Rez.Strings.ResultYouWinBy) : str(Rez.Strings.ResultWhiteWinsBy);
+        var winner = Lang.format(winnerFmt, [points(game.margin2())]);
         ink(dc, ACCENT);
-        var font = dc.getTextWidthInPixels(winner, Graphics.FONT_TINY) <= 154 ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
-        dc.drawText(120, 40, font, winner, CENTERED);
+        var font = dc.getTextWidthInPixels(winner, Graphics.FONT_TINY) <= (w * 154) / 240
+                   ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
+        dc.drawText(cx, (h * 40) / 240, font, winner, CENTERED);
         ink(dc, LIGHT);
-        scoreRow(dc, 68, "", "Black", "White");
-        scoreRow(dc, 90, "Stones", area.blackStones.toString(), area.whiteStones.toString());
-        scoreRow(dc, 112, "Territory", area.blackTerritory.toString(), area.whiteTerritory.toString());
-        scoreRow(dc, 134, "Komi", "0", points(KOMI2));
-        dc.drawLine(34, 147, 206, 147);
+        scoreRow(dc, (h * 68) / 240, "", str(Rez.Strings.ResultBlack), str(Rez.Strings.ResultWhite));
+        scoreRow(dc, (h * 90) / 240, str(Rez.Strings.ResultStones), area.blackStones.toString(), area.whiteStones.toString());
+        scoreRow(dc, (h * 112) / 240, str(Rez.Strings.ResultTerritory), area.blackTerritory.toString(), area.whiteTerritory.toString());
+        scoreRow(dc, (h * 134) / 240, str(Rez.Strings.ResultKomi), "0", points(KOMI2));
+        var lineY = (h * 147) / 240;
+        dc.drawLine((w * 34) / 240, lineY, (w * 206) / 240, lineY);
         ink(dc, ACCENT);
-        scoreRow(dc, 162, "Total", points(game.black2), points(game.white2));
+        scoreRow(dc, (h * 162) / 240, str(Rez.Strings.ResultTotal), points(game.black2), points(game.white2));
         if (_session.notSaved) {
             ink(dc, ACCENT);
-            label(dc, 120, 188, "Not saved");
+            label(dc, cx, (h * 188) / 240, str(Rez.Strings.PromptNotSaved));
             ink(dc, LIGHT);
         } else {
             ink(dc, LIGHT);
-            label(dc, 120, 188, "Prisoners not added");
+            label(dc, cx, (h * 188) / 240, str(Rez.Strings.ResultPrisonersNotAdded));
         }
-        label(dc, 120, 211, "START: new");
+        label(dc, cx, (h * 211) / 240, str(Rez.Strings.ResultStartNew));
     }
 }

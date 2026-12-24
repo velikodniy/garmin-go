@@ -136,7 +136,7 @@ function testHintAimsButNeverPlays(logger as Test.Logger) as Boolean {
         session.onTick();
         session.show();
         var hint = SessionFixture.finishHint(session);
-        Test.assertEqual("Take a group's last liberty to capture.", hint.text());
+        Test.assertEqual("Take a group's last liberty to capture.", Notice.hintText(hint));
         input.handleKey(WatchUi.KEY_ENTER);
         Test.assert(session.aiming);
         Test.assertEqual(9, session.cursor);
@@ -200,7 +200,7 @@ function testPassHintDoesNotEndPlay(logger as Test.Logger) as Boolean {
         session.requestHint();
         var hint = SessionFixture.finishHint(session);
         Test.assert(hint.target() == null);
-        Test.assertEqual("No clear gain. Hold UP, then pick Pass.", hint.text());
+        Test.assertEqual("No clear gain. Hold UP, then pick Pass.", Notice.hintText(hint));
         input.handleKey(WatchUi.KEY_ENTER);
         Test.assert(!session.aiming);
         Test.assert(session.canAim());

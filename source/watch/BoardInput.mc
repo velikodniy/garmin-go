@@ -74,21 +74,25 @@ class GameMenu extends WatchUi.Menu2InputDelegate {
         _session = session;
     }
 
+    private static function str(id as ResourceId) as String {
+        return WatchUi.loadResource(id) as String;
+    }
+
     static function open(session as GameSession) as Void {
-        var menu = new WatchUi.Menu2({:title => "Pocket Go"});
+        var menu = new WatchUi.Menu2({:title => str(Rez.Strings.AppName)});
         if (session.isMarking()) {
-            menu.addItem(new WatchUi.MenuItem("Finish & score", "If White agrees", Action.AGREE, null));
-            menu.addItem(new WatchUi.MenuItem("Resume play", "Clears marks", Action.RESUME, null));
+            menu.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuFinishScore), str(Rez.Strings.MenuIfWhiteAgrees), Action.AGREE, null));
+            menu.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuResumePlay), str(Rez.Strings.MenuClearsMarks), Action.RESUME, null));
         } else {
             var passes = session.game.passes;
-            var note = passes == 3 ? "Ends with all alive" :
-                       passes == 2 ? "Two passes end play" :
-                       passes == 1 ? "Then mark dead" : "Give White a prisoner";
-            menu.addItem(new WatchUi.MenuItem("Pass", note, Action.PASS, null));
-            menu.addItem(new WatchUi.MenuItem("Hint", "Suggest a move", :hint, null));
+            var note = passes == 3 ? str(Rez.Strings.MenuPassEndsAlive) :
+                       passes == 2 ? str(Rez.Strings.MenuPassTwoEnd) :
+                       passes == 1 ? str(Rez.Strings.MenuPassMarkDead) : str(Rez.Strings.MenuPassPrisoner);
+            menu.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuPass), note, Action.PASS, null));
+            menu.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuHint), str(Rez.Strings.MenuSuggestMove), :hint, null));
         }
-        menu.addItem(new WatchUi.MenuItem("Difficulty", DifficultyMenu.label(session.difficulty), :level, null));
-        menu.addItem(new WatchUi.MenuItem("New Game", null, :newGame, null));
+        menu.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuDifficulty), DifficultyMenu.label(session.difficulty), :level, null));
+        menu.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuNewGame), null, :newGame, null));
         WatchUi.pushView(menu, new GameMenu(session), WatchUi.SLIDE_UP);
     }
 
@@ -97,9 +101,9 @@ class GameMenu extends WatchUi.Menu2InputDelegate {
     }
 
     private static function newGameMenu() as WatchUi.Menu2 {
-        var menu = new WatchUi.Menu2({:title => "Replace game?"});
-        menu.addItem(new WatchUi.MenuItem("Cancel", null, :cancel, null));
-        menu.addItem(new WatchUi.MenuItem("New Game", null, :replace, null));
+        var menu = new WatchUi.Menu2({:title => str(Rez.Strings.MenuReplaceTitle)});
+        menu.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuCancel), null, :cancel, null));
+        menu.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuNewGame), null, :replace, null));
         return menu;
     }
 
@@ -134,10 +138,14 @@ class DifficultyMenu extends WatchUi.Menu2InputDelegate {
         _parentItem = item;
     }
 
+    private static function str(id as ResourceId) as String {
+        return WatchUi.loadResource(id) as String;
+    }
+
     static function label(level as Number) as String {
-        if (level == Difficulty.EASY) { return "Easy"; }
-        if (level == Difficulty.MEDIUM) { return "Medium"; }
-        return "Hard";
+        if (level == Difficulty.EASY) { return str(Rez.Strings.DiffEasy); }
+        if (level == Difficulty.MEDIUM) { return str(Rez.Strings.DiffMedium); }
+        return str(Rez.Strings.DiffHard);
     }
 
     private static function focusFor(level as Number) as Number {
@@ -147,10 +155,10 @@ class DifficultyMenu extends WatchUi.Menu2InputDelegate {
     }
 
     static function open(session as GameSession, item as WatchUi.MenuItem) as Void {
-        var menu = new WatchUi.Menu2({:title => "Difficulty", :focus => focusFor(session.difficulty)});
-        menu.addItem(new WatchUi.MenuItem(label(Difficulty.EASY), "Basic moves", Difficulty.EASY, null));
-        menu.addItem(new WatchUi.MenuItem(label(Difficulty.MEDIUM), "Group tactics", Difficulty.MEDIUM, null));
-        menu.addItem(new WatchUi.MenuItem(label(Difficulty.HARD), "Reads replies", Difficulty.HARD, null));
+        var menu = new WatchUi.Menu2({:title => str(Rez.Strings.MenuDifficulty), :focus => focusFor(session.difficulty)});
+        menu.addItem(new WatchUi.MenuItem(label(Difficulty.EASY), str(Rez.Strings.DiffEasySub), Difficulty.EASY, null));
+        menu.addItem(new WatchUi.MenuItem(label(Difficulty.MEDIUM), str(Rez.Strings.DiffMediumSub), Difficulty.MEDIUM, null));
+        menu.addItem(new WatchUi.MenuItem(label(Difficulty.HARD), str(Rez.Strings.DiffHardSub), Difficulty.HARD, null));
         WatchUi.pushView(menu, new DifficultyMenu(session, item), WatchUi.SLIDE_LEFT);
     }
 
@@ -161,8 +169,8 @@ class DifficultyMenu extends WatchUi.Menu2InputDelegate {
         if (saved) {
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
         } else {
-            var warning = new WatchUi.Menu2({:title => "Level not saved"});
-            warning.addItem(new WatchUi.MenuItem("OK", "Until you exit", :cancel, null));
+            var warning = new WatchUi.Menu2({:title => str(Rez.Strings.MenuLevelNotSaved)});
+            warning.addItem(new WatchUi.MenuItem(str(Rez.Strings.MenuOk), str(Rez.Strings.MenuUntilExit), :cancel, null));
             WatchUi.switchToView(warning, new GameMenu(_session), WatchUi.SLIDE_IMMEDIATE);
         }
     }

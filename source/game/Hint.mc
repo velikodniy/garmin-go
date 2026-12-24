@@ -1,35 +1,50 @@
 import Toybox.Lang;
 
+module HintReason {
+    const PASS = 0;
+    const CAPTURE = 1;
+    const RESCUE = 2;
+    const MULTI_ATARI = 3;
+    const ATARI = 4;
+    const POCKET = 5;
+    const REINFORCE = 6;
+    const CONNECT = 7;
+    const LIBERTIES = 8;
+}
+
 class HintNotice {
     private var _target as Number?;
-    private var _text as String;
+    private var _reason as Number;
+    private var _liberties as Number;
 
-    function initialize(target as Number?, text as String) {
+    function initialize(target as Number?, reason as Number, liberties as Number) {
         _target = target;
-        _text = text;
+        _reason = reason;
+        _liberties = liberties;
     }
 
     function target() as Number? { return _target; }
-    function text() as String { return _text; }
+    function reason() as Number { return _reason; }
+    function liberties() as Number { return _liberties; }
 
     static function fromChoice(game as GoGame, point as Number) as Number or HintNotice {
         if (point == Action.PASS) {
-            return new HintNotice(null, "No clear gain. Hold UP, then pick Pass.");
+            return new HintNotice(null, HintReason.PASS, 0);
         }
         var facts = new MoveFacts();
         var status = game.board.probe(game.turn, point, facts);
         if (status != MoveStatus.OK) { return status; }
-        return new HintNotice(point, explain(facts));
+        return new HintNotice(point, classify(facts), facts.liberties);
     }
 
-    private static function explain(facts as MoveFacts) as String {
-        if (facts.captures > 0) { return "Take a group's last liberty to capture."; }
-        if (facts.rescues > 0) { return "Save a group with just one liberty."; }
-        if (facts.threats > 1) { return "Leave groups with one liberty each."; }
-        if (facts.threats > 0) { return "Atari: leave a group just one liberty."; }
-        if (facts.pockets > 0 && facts.liberties >= 3) { return "Surround an empty point for eye space."; }
-        if (facts.reinforces && facts.liberties >= 3) { return "Give a group more than two liberties."; }
-        if (facts.friendlyGroups > 1) { return "Join your groups to share liberties."; }
-        return "This move gives your group " + facts.liberties + " liberties.";
+    static function classify(facts as MoveFacts) as Number {
+        if (facts.captures > 0) { return HintReason.CAPTURE; }
+        if (facts.rescues > 0) { return HintReason.RESCUE; }
+        if (facts.threats > 1) { return HintReason.MULTI_ATARI; }
+        if (facts.threats > 0) { return HintReason.ATARI; }
+        if (facts.pockets > 0 && facts.liberties >= 3) { return HintReason.POCKET; }
+        if (facts.reinforces && facts.liberties >= 3) { return HintReason.REINFORCE; }
+        if (facts.friendlyGroups > 1) { return HintReason.CONNECT; }
+        return HintReason.LIBERTIES;
     }
 }
