@@ -129,6 +129,9 @@ class GameSession {
     }
 
     function newGame() as Void {
+        stopScan();
+        _replay = null;
+        findingHint = false;
         game = new GoGame();
         cursor = POINTS / 2;
         aiming = false;
