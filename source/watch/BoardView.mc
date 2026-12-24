@@ -232,8 +232,13 @@ class BoardView extends WatchUi.View {
         ink(dc, LIGHT);
         if (code != INVALID_SAVE) { drawPrisoners(dc, _session.game); }
         var width = BoardLayout.LIMIT - BoardLayout.EDGE;
-        var lines = Graphics.fitTextToArea(text, Graphics.FONT_TINY, width, 100, false) as String;
-        dc.drawText(120, 120, Graphics.FONT_TINY, lines, CENTERED);
+        var font = Graphics.FONT_TINY;
+        var lines = Graphics.fitTextToArea(text, font, width, 100, false);
+        if (lines == null) {
+            font = Graphics.FONT_XTINY;
+            lines = Graphics.fitTextToArea(text, font, width, 100, false);
+        }
+        dc.drawText(120, 120, font, lines != null ? lines : text, CENTERED);
         label(dc, 120, 191, prompt);
         if (_session.notSaved) { label(dc, 120, 214, "Not saved"); }
     }
