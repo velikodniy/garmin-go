@@ -68,6 +68,8 @@ class Board {
     private var _neighbors as Array<ByteArray> = new Array<ByteArray>[POINTS];
     private var _trial as ByteArray = new [POINTS]b;
     private var _trialHash as Long = 0l;
+    private var _captured as ByteArray = new [POINTS]b;
+    private var _capturedCount as Number = 0;
 
     // A walk owns these buffers until the next walk. Mark both members and
     // liberties on first sight so shared liberties count only once.
@@ -282,31 +284,37 @@ class Board {
         return true;
     }
 
-    // Facts are valid only on OK. Nothing outside Board can commit a stale trial.
+    private function undo(cells as ByteArray, p as Number, enemy as Number) as Void {
+        cells[p] = EMPTY;
+        for (var i = 0; i < _capturedCount; ++i) {
+            cells[_captured[i]] = enemy;
+        }
+    }
+
+    // Facts are valid only on OK. Probes mutate and restore cells in place.
     function probe(color as Number, p as Number, facts as MoveFacts) as Number {
-        return evaluate(_cells, _hash, _previousHash, color, p, facts);
+        return evaluate(_cells, _hash, _previousHash, color, p, facts, false);
     }
 
     // Only shortlisted moves need an owned snapshot. Neither a preview nor
     // its replies enter the game's history.
     function preview(color as Number, p as Number, facts as MoveFacts) as BoardSnapshot? {
-        if (probe(color, p, facts) != OK) { return null; }
-        return new BoardSnapshot(_trial.slice(null, null), _trialHash);
+        if (evaluate(_cells, _hash, _previousHash, color, p, facts, true) != OK) { return null; }
+        var snapshot = new BoardSnapshot(_cells.slice(null, null), _trialHash);
+        undo(_cells, p, opponent(color));
+        return snapshot;
     }
 
     // For exactly one reply to a preview, the live board is the immediate ko
     // reference and the replying player's history is unchanged.
     function probeReply(after as BoardSnapshot, color as Number, p as Number, facts as MoveFacts) as Number {
-        return evaluate(after.cells, after.hash, _hash, color, p, facts);
+        return evaluate(after.cells, after.hash, _hash, color, p, facts, false);
     }
 
     private function evaluate(cells as ByteArray, baseHash as Long, previousHash as Long?,
-                              color as Number, p as Number, facts as MoveFacts) as Number {
+                              color as Number, p as Number, facts as MoveFacts,
+                              keep as Boolean) as Number {
         if (cells[p] != EMPTY) { return OCCUPIED; }
-        for (var i = 0; i < POINTS; ++i) { _trial[i] = cells[i]; }
-        _trial[p] = color;
-        var hash = baseHash ^ key(color, p);
-        var enemy = opponent(color);
         facts.captures = 0;
         facts.rescues = 0;
         facts.threats = 0;
@@ -317,61 +325,94 @@ class Board {
         facts.reinforces = false;
         facts.touchesEnemy = false;
         facts.allNeighborsFriendly = true;
+
         var adjacent = _neighbors[p];
         var checked = 0;
+        // Measure friendly strings before placing at p so p still counts as a liberty.
         for (var j = 0; j < adjacent.size(); ++j) {
             if ((checked & (1 << j)) != 0) { continue; }
             var q = adjacent[j];
-            if (cells[q] == color) {
-                ++facts.friendlyGroups;
-                walk(cells, q);
-                if (_liberties == 1) { facts.rescues += _size; }
-                else if (_liberties == 2) { facts.reinforces = true; }
-            } else {
+            if (cells[q] != color) {
                 facts.allNeighborsFriendly = false;
-                if (cells[q] == EMPTY) {
-                    ++facts.openNeighbors;
-                    if (enclosed(_trial, q, color)) { ++facts.pockets; }
-                    continue;
-                }
-                facts.touchesEnemy = true;
-                walk(_trial, q);
-                if (_liberties == 0) {
-                    facts.captures += _size;
-                    for (var c = 0; c < _size; ++c) {
-                        var stone = _queue[c];
-                        _trial[stone] = EMPTY;
-                        hash ^= key(enemy, stone);
-                    }
-                } else if (_liberties == 1) {
-                    ++facts.threats;
-                } else if (_liberties == 2) {
-                    ++facts.pressure;
-                }
+                continue;
             }
-            // A string can touch p from several sides. The walk stamps its
-            // border too, so only skip stamped neighbors of the same color.
+            ++facts.friendlyGroups;
+            walk(cells, q);
+            if (_liberties == 1) { facts.rescues += _size; }
+            else if (_liberties == 2) { facts.reinforces = true; }
             for (var k = j + 1; k < adjacent.size(); ++k) {
                 var other = adjacent[k];
-                if (_seen[other] == _stamp && cells[other] == cells[q]) {
+                if (_seen[other] == _stamp && cells[other] == color) {
                     checked |= 1 << k;
                 }
             }
         }
-        walk(_trial, p);
-        if (_liberties == 0) { return SUICIDE; }
-        facts.liberties = _liberties;
-        if (previousHash != null && hash == previousHash) { return KO; }
-        if (history(color).hasKey(hash)) { return SUPERKO; }
-        _trialHash = hash;
-        return OK;
+
+        var enemy = opponent(color);
+        var hash = baseHash ^ key(color, p);
+        _capturedCount = 0;
+        cells[p] = color;
+
+        checked = 0;
+        for (var j = 0; j < adjacent.size(); ++j) {
+            if ((checked & (1 << j)) != 0) { continue; }
+            var q = adjacent[j];
+            var v = cells[q];
+            if (v == color) { continue; }
+            if (v == EMPTY) {
+                ++facts.openNeighbors;
+                if (enclosed(cells, q, color)) { ++facts.pockets; }
+                continue;
+            }
+            facts.touchesEnemy = true;
+            walk(cells, q);
+            // Deduplicate multi-touch enemy strings before any capture clears them.
+            for (var k = j + 1; k < adjacent.size(); ++k) {
+                var other = adjacent[k];
+                if (_seen[other] == _stamp && cells[other] == enemy) {
+                    checked |= 1 << k;
+                }
+            }
+            if (_liberties == 0) {
+                facts.captures += _size;
+                for (var c = 0; c < _size; ++c) {
+                    var stone = _queue[c];
+                    cells[stone] = EMPTY;
+                    _captured[_capturedCount] = stone;
+                    ++_capturedCount;
+                    hash ^= key(enemy, stone);
+                }
+            } else if (_liberties == 1) {
+                ++facts.threats;
+            } else if (_liberties == 2) {
+                ++facts.pressure;
+            }
+        }
+
+        walk(cells, p);
+        var status = OK;
+        if (_liberties == 0) {
+            status = SUICIDE;
+        } else {
+            facts.liberties = _liberties;
+            if (previousHash != null && hash == previousHash) {
+                status = KO;
+            } else if (history(color).hasKey(hash)) {
+                status = SUPERKO;
+            } else {
+                _trialHash = hash;
+            }
+        }
+        if (status != OK || !keep) {
+            undo(cells, p, enemy);
+        }
+        return status;
     }
 
     function place(color as Number, p as Number, facts as MoveFacts) as Number {
-        var status = probe(color, p, facts);
+        var status = evaluate(_cells, _hash, _previousHash, color, p, facts, true);
         if (status == OK) {
             _previousHash = _hash;
-            _cells = _trial.slice(null, null);
             _hash = _trialHash;
             history(color)[_hash] = true;
         }
