@@ -142,7 +142,8 @@ class BoardView extends WatchUi.View {
             var hint = "Hold UP: menu";
             if (_session.aiming) {
                 if (game.phase == MARK) {
-                    hint = game.dead[_session.cursor] == 1 ? "START: unmark" : "START: mark";
+                    hint = game.board.at(_session.cursor) == EMPTY ? "Select a stone" :
+                           game.dead[_session.cursor] == 1 ? "START: unmark" : "START: mark";
                 } else {
                     hint = game.board.at(_session.cursor) == EMPTY ? "START: play" : "BACK: cancel";
                 }
