@@ -24,7 +24,7 @@ class GoBot {
     private var _count as Number = 0;
     private var _line as Number = 0;
     private var _bestScore as Number = 0;
-    private var _after as ByteArray?;
+    private var _after as BoardSnapshot?;
     private var _counter as Number = 0;
 
     function initialize(game as GoGame, level as Number) {

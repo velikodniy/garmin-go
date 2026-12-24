@@ -46,14 +46,28 @@ class Area {
     var neutral as Number = 0;
 }
 
+class BoardSnapshot {
+    var cells as ByteArray;
+    var hash as Long;
+
+    function initialize(snapshotCells as ByteArray, snapshotHash as Long) {
+        cells = snapshotCells;
+        hash = snapshotHash;
+    }
+}
+
 class Board {
-    // Committed cells are immutable: history and the immediate ko check share them.
+    private static var _sharedZobrist as Array<Long>?;
+
     private var _cells as ByteArray = new [POINTS]b;
-    private var _previous as ByteArray?;
-    private var _blackHistory as Array<ByteArray> = [];
-    private var _whiteHistory as Array<ByteArray> = [];
+    private var _hash as Long = 0l;
+    private var _previousHash as Long?;
+    private var _blackHistory as Dictionary<Long, Boolean> = {};
+    private var _whiteHistory as Dictionary<Long, Boolean> = {};
+    private var _zobrist as Array<Long>;
     private var _neighbors as Array<ByteArray> = new Array<ByteArray>[POINTS];
     private var _trial as ByteArray = new [POINTS]b;
+    private var _trialHash as Long = 0l;
 
     // A walk owns these buffers until the next walk. Mark both members and
     // liberties on first sight so shared liberties count only once.
@@ -65,7 +79,31 @@ class Board {
     private var _lastLiberty as Number = -1;
     private var _borders as Number = 0;
 
+    private static function nextWord(state as Number) as Number {
+        state ^= state << 13;
+        state ^= (state >> 17) & 0x7FFF;
+        state ^= state << 5;
+        return state;
+    }
+
+    private static function zobristTable() as Array<Long> {
+        var table = _sharedZobrist;
+        if (table != null) { return table; }
+        table = new Array<Long>[POINTS * 2];
+        var state = 0x12345678;
+        for (var i = 0; i < POINTS * 2; ++i) {
+            state = nextWord(state);
+            var hi = state;
+            state = nextWord(state);
+            var lo = state;
+            table[i] = ((hi.toLong() & 0xFFFFFFFFl) << 32) | (lo.toLong() & 0xFFFFFFFFl);
+        }
+        _sharedZobrist = table;
+        return table;
+    }
+
     function initialize() {
+        _zobrist = zobristTable();
         for (var p = 0; p < POINTS; ++p) {
             var adjacent = []b;
             if (p >= SIDE) { adjacent.add(p - SIDE); }
@@ -228,7 +266,11 @@ class Board {
         return info;
     }
 
-    private function history(color as Number) as Array<ByteArray> {
+    private function key(color as Number, p as Number) as Long {
+        return _zobrist[color == BLACK ? p : POINTS + p];
+    }
+
+    private function history(color as Number) as Dictionary<Long, Boolean> {
         return color == BLACK ? _blackHistory : _whiteHistory;
     }
 
@@ -242,27 +284,29 @@ class Board {
 
     // Facts are valid only on OK. Nothing outside Board can commit a stale trial.
     function probe(color as Number, p as Number, facts as MoveFacts) as Number {
-        return evaluate(_cells, _previous, color, p, facts);
+        return evaluate(_cells, _hash, _previousHash, color, p, facts);
     }
 
     // Only shortlisted moves need an owned snapshot. Neither a preview nor
     // its replies enter the game's history.
-    function preview(color as Number, p as Number, facts as MoveFacts) as ByteArray? {
+    function preview(color as Number, p as Number, facts as MoveFacts) as BoardSnapshot? {
         if (probe(color, p, facts) != OK) { return null; }
-        return _trial.slice(null, null);
+        return new BoardSnapshot(_trial.slice(null, null), _trialHash);
     }
 
     // For exactly one reply to a preview, the live board is the immediate ko
     // reference and the replying player's history is unchanged.
-    function probeReply(after as ByteArray, color as Number, p as Number, facts as MoveFacts) as Number {
-        return evaluate(after, _cells, color, p, facts);
+    function probeReply(after as BoardSnapshot, color as Number, p as Number, facts as MoveFacts) as Number {
+        return evaluate(after.cells, after.hash, _hash, color, p, facts);
     }
 
-    private function evaluate(cells as ByteArray, previous as ByteArray?, color as Number,
-                              p as Number, facts as MoveFacts) as Number {
+    private function evaluate(cells as ByteArray, baseHash as Long, previousHash as Long?,
+                              color as Number, p as Number, facts as MoveFacts) as Number {
         if (cells[p] != EMPTY) { return OCCUPIED; }
         for (var i = 0; i < POINTS; ++i) { _trial[i] = cells[i]; }
         _trial[p] = color;
+        var hash = baseHash ^ key(color, p);
+        var enemy = opponent(color);
         facts.captures = 0;
         facts.rescues = 0;
         facts.threats = 0;
@@ -294,7 +338,11 @@ class Board {
                 walk(_trial, q);
                 if (_liberties == 0) {
                     facts.captures += _size;
-                    paint(_trial, EMPTY);
+                    for (var c = 0; c < _size; ++c) {
+                        var stone = _queue[c];
+                        _trial[stone] = EMPTY;
+                        hash ^= key(enemy, stone);
+                    }
                 } else if (_liberties == 1) {
                     ++facts.threats;
                 } else if (_liberties == 2) {
@@ -313,26 +361,25 @@ class Board {
         walk(_trial, p);
         if (_liberties == 0) { return SUICIDE; }
         facts.liberties = _liberties;
-        if (_trial.equals(previous)) { return KO; }
-        var positions = history(color);
-        for (var h = positions.size() - 1; h >= 0; --h) {
-            if (_trial.equals(positions[h])) { return SUPERKO; }
-        }
+        if (previousHash != null && hash == previousHash) { return KO; }
+        if (history(color).hasKey(hash)) { return SUPERKO; }
+        _trialHash = hash;
         return OK;
     }
 
     function place(color as Number, p as Number, facts as MoveFacts) as Number {
         var status = probe(color, p, facts);
         if (status == OK) {
-            _previous = _cells;
+            _previousHash = _hash;
             _cells = _trial.slice(null, null);
-            history(color).add(_cells);
+            _hash = _trialHash;
+            history(color)[_hash] = true;
         }
         return status;
     }
 
     function notePass() as Void {
-        _previous = null;
+        _previousHash = null;
     }
 
     function countArea(dead as ByteArray) as Area {

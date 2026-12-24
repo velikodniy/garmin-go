@@ -112,7 +112,7 @@ function testPreviewKoAndPassHistory(logger as Test.Logger) as Boolean {
     // Black created this layout. White passed on it but did not create it.
     var g = Fixtures.play([1, 10, 9, 2, 19, 20, 40, 12, 41, PASS]b);
     var f = new MoveFacts();
-    var preview = g.board.preview(BLACK, 11, f) as ByteArray;
+    var preview = g.board.preview(BLACK, 11, f) as BoardSnapshot;
     Test.assertEqual(KO, g.board.probeReply(preview, WHITE, 10, f));
     Test.assertEqual(WHITE, g.board.at(10));
     Test.assertEqual(OK, g.apply(11));
