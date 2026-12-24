@@ -5,7 +5,6 @@ import Toybox.WatchUi;
 
 const DISPUTE = 7;
 const INVALID_SAVE = 8;
-const LEVEL_NOT_SAVED = 10;
 
 class GameSession {
     private var _saveKey as String;
@@ -39,12 +38,13 @@ class GameSession {
         }
     }
 
-    function setDifficulty(level as Number) as Void {
+    function setDifficulty(level as Number) as Boolean {
         difficulty = level;
         try {
             Storage.setValue(_saveKey + ".difficulty", level);
+            return true;
         } catch (e instanceof Lang.StorageFullException) {
-            notice = LEVEL_NOT_SAVED;
+            return false;
         }
     }
 

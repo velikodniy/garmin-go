@@ -197,10 +197,6 @@ class BoardView extends WatchUi.View {
             if (code.target() != null) { prompt = "START: show move"; }
         } else {
             switch (code) {
-                case LEVEL_NOT_SAVED:
-                    title = "Not saved";
-                    text = "This level lasts until you exit.";
-                    break;
                 case OCCUPIED:
                     title = "Occupied";
                     text = "Choose an empty point";

@@ -128,8 +128,14 @@ class DifficultyMenu extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item as WatchUi.MenuItem) as Void {
         var level = item.getId() as Number;
-        _session.setDifficulty(level);
+        var saved = _session.setDifficulty(level);
         _parentItem.setSubLabel(label(level));
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        if (saved) {
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        } else {
+            var warning = new WatchUi.Menu2({:title => "Level not saved"});
+            warning.addItem(new WatchUi.MenuItem("OK", "Until you exit", :cancel, null));
+            WatchUi.switchToView(warning, new GameMenu(_session), WatchUi.SLIDE_IMMEDIATE);
+        }
     }
 }
