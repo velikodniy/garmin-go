@@ -34,8 +34,13 @@ class GameSession {
         if (saved instanceof ByteArray) {
             if (saved.size() > 0) { _replay = new GameReplay(saved); }
         } else if (saved != null) {
-            notice = INVALID_SAVE;
+            clearInvalidSave();
         }
+    }
+
+    private function clearInvalidSave() as Void {
+        notice = INVALID_SAVE;
+        Storage.deleteValue(_saveKey);
     }
 
     function setDifficulty(level as Number) as Boolean {
@@ -172,7 +177,7 @@ class GameSession {
         stopScan();
         _replay = null;
         var restored = replay.result;
-        if (restored == null) { notice = INVALID_SAVE; }
+        if (restored == null) { clearInvalidSave(); }
         else { game = restored; }
         WatchUi.requestUpdate();
         schedule();
