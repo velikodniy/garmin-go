@@ -171,3 +171,105 @@ function testLosingHintDoesNotSuggestPassing(logger as Test.Logger) as Boolean {
     Test.assertEqual(Phase.PLAY, g.phase);
     return true;
 }
+
+(:test)
+function testAcceptsEnclosedMultiLibertyDeadGroup(logger as Test.Logger) as Boolean {
+    // White 0 has 2 liberties (1, 9) inside a 3-point pocket enclosed by healthy Black 2, 10, 18.
+    var dead = Fixtures.play([2, 0, 10, 80, 18, Action.PASS, Action.PASS, 0]b);
+    Test.assertEqual(2, dead.libertiesAt(0));
+    Test.assert(GoBot.accepts(dead));
+
+    // If Black 2 only has one external liberty (White at 3, 11), White 0 is not unconditionally dead.
+    var risky = Fixtures.play([2, 0, 10, 3, 18, 11, Action.PASS, Action.PASS, 0]b);
+    Test.assert(!GoBot.accepts(risky));
+    return true;
+}
+
+(:test)
+function testHardPrunesAgainstBestLine(logger as Test.Logger) as Boolean {
+    // Black can capture 3 at 79 (~320, net ~120 after White takes {11,20}),
+    // rescue 2 at 12 (~175, net ~75 after White takes 72), or rescue 1 at 73
+    // (~95). Line 1 drops below line 2, yet line 0's net score still beats
+    // line 2 so Hard must prune line 2 after 3 plies (27 steps).
+    var g = Fixtures.play([
+        53, 62, 61, 71, 70, 80,
+        11, 2, 20, 10, 72, 19,
+        40, 29, 49, 21, 41, 63
+    ]b);
+    var bot = new GoBot(g, Difficulty.HARD);
+    var steps = 0;
+    while (!bot.step()) {
+        ++steps;
+        Test.assert(steps < 4 * SIDE);
+    }
+    ++steps;
+    Test.assertEqual(79, bot.choice());
+    Test.assertEqual(3 * SIDE, steps);
+    return true;
+}
+
+(:test)
+function testHardPlaysOutDisputeWhenLeading(logger as Test.Logger) as Boolean {
+    // White leads by komi; after a dispute (passes == 2), Hard plays instead of passing.
+    var g = Fixtures.play([40, 41, Action.PASS, Action.PASS, 40, Action.RESUME]b);
+    Test.assertEqual(Stone.WHITE, g.leadingColor());
+    Test.assertEqual(2, g.passes);
+    var p = BotFixture.choose(g, Difficulty.HARD);
+    Test.assert(p != Action.PASS);
+    return true;
+}
+
+(:test)
+function testHintClassificationAndText(logger as Test.Logger) as Boolean {
+    Test.assertEqual(HintReason.PASS, (new HintNotice(null, HintReason.PASS, 0)).reason());
+    Test.assertEqual("No clear gain. Hold UP, then pick Pass.",
+                     Notice.hintText(new HintNotice(null, HintReason.PASS, 0)));
+
+    var f = new MoveFacts();
+    f.liberties = 4;
+    Test.assertEqual(HintReason.LIBERTIES, HintNotice.classify(f));
+    Test.assertEqual("This move gives your group 4 liberties.",
+                     Notice.hintText(new HintNotice(40, HintNotice.classify(f), f.liberties)));
+
+    f.friendlyGroups = 2;
+    Test.assertEqual(HintReason.CONNECT, HintNotice.classify(f));
+    Test.assertEqual("Join your groups to share liberties.",
+                     Notice.hintText(new HintNotice(40, HintNotice.classify(f), f.liberties)));
+
+    f.reinforces = true;
+    f.liberties = 2;
+    Test.assertEqual(HintReason.CONNECT, HintNotice.classify(f));
+    f.liberties = 3;
+    Test.assertEqual(HintReason.REINFORCE, HintNotice.classify(f));
+    Test.assertEqual("Give a group more than two liberties.",
+                     Notice.hintText(new HintNotice(40, HintNotice.classify(f), f.liberties)));
+
+    f.pockets = 1;
+    f.liberties = 2;
+    Test.assertEqual(HintReason.CONNECT, HintNotice.classify(f));
+    f.liberties = 3;
+    Test.assertEqual(HintReason.POCKET, HintNotice.classify(f));
+    Test.assertEqual("Surround an empty point for eye space.",
+                     Notice.hintText(new HintNotice(40, HintNotice.classify(f), f.liberties)));
+
+    f.threats = 1;
+    Test.assertEqual(HintReason.ATARI, HintNotice.classify(f));
+    Test.assertEqual("Atari: leave a group just one liberty.",
+                     Notice.hintText(new HintNotice(40, HintNotice.classify(f), f.liberties)));
+
+    f.threats = 2;
+    Test.assertEqual(HintReason.MULTI_ATARI, HintNotice.classify(f));
+    Test.assertEqual("Leave groups with one liberty each.",
+                     Notice.hintText(new HintNotice(40, HintNotice.classify(f), f.liberties)));
+
+    f.rescues = 1;
+    Test.assertEqual(HintReason.RESCUE, HintNotice.classify(f));
+    Test.assertEqual("Save a group with just one liberty.",
+                     Notice.hintText(new HintNotice(40, HintNotice.classify(f), f.liberties)));
+
+    f.captures = 1;
+    Test.assertEqual(HintReason.CAPTURE, HintNotice.classify(f));
+    Test.assertEqual("Take a group's last liberty to capture.",
+                     Notice.hintText(new HintNotice(40, HintNotice.classify(f), f.liberties)));
+    return true;
+}

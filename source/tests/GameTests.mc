@@ -292,3 +292,24 @@ function testSharedLibertyAndEyes(logger as Test.Logger) as Boolean {
     Test.assertEqual(15, g.margin2());
     return true;
 }
+
+(:test)
+function testMarkCompactionInRecord(logger as Test.Logger) as Boolean {
+    var g = Fixtures.corner();
+    // corner() ends with mark 0 on group {0, 1}.
+    var baseLen = g.record.size() - 1;
+    Test.assertEqual(MoveStatus.OK, g.apply(1));
+    Test.assertEqual(baseLen, g.record.size());
+    Test.assert(!g.isDead(0));
+    Test.assertEqual(MoveStatus.OK, g.apply(0));
+    Test.assertEqual(MoveStatus.OK, g.apply(11));
+    Test.assertEqual(baseLen + 2, g.record.size());
+    Test.assertEqual(MoveStatus.OK, g.apply(1));
+    Test.assertEqual(baseLen + 1, g.record.size());
+    Test.assert(!g.isDead(0));
+    Test.assert(g.isDead(11));
+    var restored = Fixtures.restore(g.record) as GoGame;
+    Test.assert(!restored.isDead(0));
+    Test.assert(restored.isDead(11));
+    return true;
+}

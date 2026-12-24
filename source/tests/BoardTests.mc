@@ -124,3 +124,24 @@ function testPreviewKoAndPassHistory(logger as Test.Logger) as Boolean {
     Test.assertEqual(Stone.EMPTY, g.board.at(11));
     return true;
 }
+
+(:test)
+function testLayoutBoundariesAndScaling(logger as Test.Logger) as Boolean {
+    BoardLayout.configure(240, 240);
+    Test.assertEqual(18, BoardLayout.step);
+    Test.assertEqual(48, BoardLayout.pixelX(0));
+    Test.assertEqual(192, BoardLayout.pixelY(SIDE - 1));
+    Test.assertEqual(-1, BoardLayout.pointAt(BoardLayout.edgeX - 1, BoardLayout.edgeY));
+    Test.assertEqual(-1, BoardLayout.pointAt(BoardLayout.edgeX, BoardLayout.edgeY - 1));
+    Test.assertEqual(-1, BoardLayout.pointAt(BoardLayout.limitX, BoardLayout.limitY - 1));
+    Test.assertEqual(-1, BoardLayout.pointAt(BoardLayout.limitX - 1, BoardLayout.limitY));
+    Test.assertEqual(0, BoardLayout.pointAt(BoardLayout.edgeX, BoardLayout.edgeY));
+    Test.assertEqual(80, BoardLayout.pointAt(BoardLayout.limitX - 1, BoardLayout.limitY - 1));
+    Test.assertEqual(40, BoardLayout.pointAt(BoardLayout.centerX, BoardLayout.centerY));
+
+    BoardLayout.configure(280, 280);
+    Test.assertEqual(21, BoardLayout.step);
+    Test.assertEqual(40, BoardLayout.pointAt(BoardLayout.centerX, BoardLayout.centerY));
+    BoardLayout.configure(240, 240);
+    return true;
+}

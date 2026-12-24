@@ -70,6 +70,7 @@ function testInvalidMarkAfterRestorePause(logger as Test.Logger) as Boolean {
         for (var i = 0; i < 10 && session.restoring(); ++i) { session.onRestore(); }
         Test.assert(session.notice != null);
         Test.assertEqual(Notice.INVALID_SAVE, (session.notice as Notice).kind);
+        Test.assert(Storage.getValue(SessionFixture.SLOT) == null);
         Test.assertEqual(0, session.game.record.size());
         (new BoardInput(session)).handleKey(WatchUi.KEY_ESC);
         Test.assert(session.canAim());
@@ -250,6 +251,59 @@ function testDisputedEnding(logger as Test.Logger) as Boolean {
         Test.assertEqual(147, session.game.margin2());
         Test.assertEqual(3, session.game.blackPrisoners);
         Test.assertEqual(2, session.game.whitePrisoners);
+    } finally {
+        SessionFixture.close(session);
+    }
+    return true;
+}
+
+(:test)
+function testCorruptNonByteArraySaveCleared(logger as Test.Logger) as Boolean {
+    Storage.setValue(SessionFixture.SLOT, "corrupt");
+    var session = new GameSession(SessionFixture.SLOT);
+    try {
+        Test.assert(session.notice != null);
+        Test.assertEqual(Notice.INVALID_SAVE, (session.notice as Notice).kind);
+        Test.assert(Storage.getValue(SessionFixture.SLOT) == null);
+        var reopened = new GameSession(SessionFixture.SLOT);
+        Test.assert(reopened.notice == null);
+        Test.assert(!reopened.restoring());
+    } finally {
+        SessionFixture.close(session);
+    }
+    return true;
+}
+
+(:test)
+function testUnhandledKeysPassThroughAndNewGameResetsAsync(logger as Test.Logger) as Boolean {
+    var session = SessionFixture.open([40, 41]b);
+    var input = new BoardInput(session);
+    try {
+        // Restoring state passes unhandled keys through.
+        Test.assert(!input.handleKey(WatchUi.KEY_LIGHT));
+        session.onRestore();
+        Test.assert(session.canAim());
+        Test.assert(!input.handleKey(WatchUi.KEY_LIGHT));
+
+        // Hint search passes unhandled keys through and newGame cancels it cleanly.
+        session.requestHint();
+        Test.assert(session.findingHint);
+        Test.assert(!input.handleKey(WatchUi.KEY_ENTER));
+        Test.assert(!input.handleKey(WatchUi.KEY_LIGHT));
+        session.newGame();
+        Test.assert(!session.findingHint);
+        Test.assert(!session.restoring());
+        Test.assert(session.canAim());
+
+        // Notice state passes unhandled keys through.
+        session.submit(40);
+        session.onTick(); // starts/advances White
+        session.newGame();
+        session.submit(Action.RESUME); // illegal in PLAY -> STATUS notice
+        Test.assert(session.notice != null);
+        Test.assert(!input.handleKey(WatchUi.KEY_LIGHT));
+        Test.assert(input.handleKey(WatchUi.KEY_ESC));
+        Test.assert(session.notice == null);
     } finally {
         SessionFixture.close(session);
     }
