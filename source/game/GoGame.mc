@@ -63,6 +63,22 @@ class GoGame {
         return MoveStatus.OK;
     }
 
+    function stoneAt(p as Number) as Number {
+        return board.at(p);
+    }
+
+    function libertiesAt(p as Number) as Number {
+        return board.libertiesAt(p);
+    }
+
+    function isDead(p as Number) as Boolean {
+        return dead[p] != 0;
+    }
+
+    function replaceRecord(actions as ByteArray) as Void {
+        record = actions.slice(null, null);
+    }
+
     // Scores are integral half-points. The half-point komi rules out a tie.
     function winner() as Number {
         if (phase != Phase.RESULT) { return Stone.EMPTY; }
@@ -148,7 +164,7 @@ class GameReplay {
                 if (_point == POINTS) { continue; }
                 if (_toggles[_point] == 1) {
                     if (_candidate.apply(_point) != MoveStatus.OK) { return true; }
-                } else if (_candidate.board.at(_point) == Stone.EMPTY) {
+                } else if (_candidate.stoneAt(_point) == Stone.EMPTY) {
                     // Cancelling two selections cannot make an illegal mark valid.
                     return true;
                 }
@@ -161,7 +177,7 @@ class GameReplay {
                 // Keep the exact saved order, not the folded sequence of marks.
                 if (_candidate.record.size() != _actions.size() ||
                     !_candidate.record.equals(_actions)) {
-                    _candidate.record = _actions.slice(null, null);
+                    _candidate.replaceRecord(_actions);
                 }
                 result = _candidate;
                 return true;

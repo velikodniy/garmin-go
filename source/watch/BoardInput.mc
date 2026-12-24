@@ -40,7 +40,7 @@ class BoardInput extends WatchUi.InputDelegate {
             else { System.exit(); }
             return true;
         }
-        if (_session.game.phase == Phase.RESULT) {
+        if (_session.isFinished()) {
             if (key == WatchUi.KEY_ENTER || key == WatchUi.KEY_MENU) {
                 GameMenu.confirmNew(_session);
                 return true;
@@ -76,7 +76,7 @@ class GameMenu extends WatchUi.Menu2InputDelegate {
 
     static function open(session as GameSession) as Void {
         var menu = new WatchUi.Menu2({:title => "Pocket Go"});
-        if (session.game.phase == Phase.MARK) {
+        if (session.isMarking()) {
             menu.addItem(new WatchUi.MenuItem("Finish & score", "If White agrees", Action.AGREE, null));
             menu.addItem(new WatchUi.MenuItem("Resume play", "Clears marks", Action.RESUME, null));
         } else {
@@ -140,8 +140,14 @@ class DifficultyMenu extends WatchUi.Menu2InputDelegate {
         return "Hard";
     }
 
+    private static function focusFor(level as Number) as Number {
+        if (level == Difficulty.EASY) { return 0; }
+        if (level == Difficulty.MEDIUM) { return 1; }
+        return 2;
+    }
+
     static function open(session as GameSession, item as WatchUi.MenuItem) as Void {
-        var menu = new WatchUi.Menu2({:title => "Difficulty", :focus => session.difficulty});
+        var menu = new WatchUi.Menu2({:title => "Difficulty", :focus => focusFor(session.difficulty)});
         menu.addItem(new WatchUi.MenuItem(label(Difficulty.EASY), "Basic moves", Difficulty.EASY, null));
         menu.addItem(new WatchUi.MenuItem(label(Difficulty.MEDIUM), "Group tactics", Difficulty.MEDIUM, null));
         menu.addItem(new WatchUi.MenuItem(label(Difficulty.HARD), "Reads replies", Difficulty.HARD, null));

@@ -82,6 +82,26 @@ class GameSession {
                (game.phase == Phase.MARK || (game.phase == Phase.PLAY && game.turn == Stone.BLACK));
     }
 
+    function isFinished() as Boolean {
+        return game.phase == Phase.RESULT;
+    }
+
+    function isMarking() as Boolean {
+        return game.phase == Phase.MARK;
+    }
+
+    function cursorStone() as Number {
+        return game.stoneAt(cursor);
+    }
+
+    function cursorDead() as Boolean {
+        return game.isDead(cursor);
+    }
+
+    function cursorLiberties() as Number {
+        return game.libertiesAt(cursor);
+    }
+
     function requestHint() as Void {
         if (!canAim() || game.phase != Phase.PLAY) { return; }
         findingHint = true;

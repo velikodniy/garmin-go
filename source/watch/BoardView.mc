@@ -24,7 +24,7 @@ class BoardView extends WatchUi.View {
             label(dc, 120, 120, "Restoring game...");
         } else if (_session.notice != null) {
             drawNotice(dc, _session.notice as Notice);
-        } else if (_session.game.phase == Phase.RESULT) {
+        } else if (_session.isFinished()) {
             drawResult(dc, _session.game);
         } else {
             drawBoard(dc, _session.game);
@@ -57,7 +57,7 @@ class BoardView extends WatchUi.View {
             dc.drawLine(pos, BoardLayout.FIRST, pos, BoardLayout.LAST);
         }
         for (var p = 0; p < POINTS; ++p) {
-            var color = game.board.at(p);
+            var color = game.stoneAt(p);
             if (color == Stone.EMPTY) { continue; }
             var x = BoardLayout.pixel(p % SIDE);
             var y = BoardLayout.pixel(p / SIDE);
@@ -68,7 +68,7 @@ class BoardView extends WatchUi.View {
                 dc.fillCircle(x, y, 6);
             }
             ink(dc, color == Stone.WHITE ? INK : LIGHT);
-            if (game.dead[p] != 0) {
+            if (game.isDead(p)) {
                 dc.setPenWidth(2);
                 dc.drawLine(x - 4, y - 4, x + 4, y + 4);
                 dc.drawLine(x + 4, y - 4, x - 4, y + 4);
@@ -85,11 +85,11 @@ class BoardView extends WatchUi.View {
             label(dc, 120, 217, "BACK: cancel");
         } else if (_session.canAim() && _session.aiming) {
             var hint;
-            if (game.phase == Phase.MARK) {
-                hint = game.board.at(_session.cursor) == Stone.EMPTY ? "Select a stone" :
-                       game.dead[_session.cursor] == 1 ? "START: unmark" : "START: mark";
+            if (_session.isMarking()) {
+                hint = _session.cursorStone() == Stone.EMPTY ? "Select a stone" :
+                       _session.cursorDead() ? "START: unmark" : "START: mark";
             } else {
-                hint = game.board.at(_session.cursor) == Stone.EMPTY ? "START: play" : "BACK: cancel";
+                hint = _session.cursorStone() == Stone.EMPTY ? "START: play" : "BACK: cancel";
             }
             ink(dc, ACCENT);
             label(dc, 120, 217, hint);
@@ -128,11 +128,11 @@ class BoardView extends WatchUi.View {
 
     private function status(game as GoGame) as String {
         if (_session.findingHint) { return "Finding hint..."; }
-        if (_session.aiming && game.board.at(_session.cursor) != Stone.EMPTY) {
-            var n = game.board.libertiesAt(_session.cursor);
+        if (_session.aiming && _session.cursorStone() != Stone.EMPTY) {
+            var n = _session.cursorLiberties();
             return n == 1 ? "1 liberty" : n + " liberties";
         }
-        if (game.phase == Phase.MARK) { return "Mark dead"; }
+        if (_session.isMarking()) { return "Mark dead"; }
         if (game.turn == Stone.WHITE) { return "White..."; }
         if (game.passes == 2) { return "Play resumed"; }
         return game.passes > 0 ? "White passed" : "You: Black";
