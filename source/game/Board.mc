@@ -67,6 +67,7 @@ class Board {
     private var _zobrist as Array<Long>;
     private var _neighbors as Array<ByteArray> = new Array<ByteArray>[POINTS];
     private var _trial as ByteArray = new [POINTS]b;
+    private var _scratch as ByteArray = new [POINTS]b;
     private var _trialHash as Long = 0l;
     private var _captured as ByteArray = new [POINTS]b;
     private var _capturedCount as Number = 0;
@@ -199,40 +200,53 @@ class Board {
     // two eyes) bordered solely by healthy enemy strings is unconditionally dead.
     private function isEnclosedDead(defender as Number) as Boolean {
         if (_size > 4) { return false; }
-        for (var i = 0; i < POINTS; ++i) { _trial[i] = 0; }
         var pocket = new [5]b;
         var count = _size;
         for (var g = 0; g < _size; ++g) {
             pocket[g] = _queue[g];
-            _trial[_queue[g]] = 1;
+            _scratch[_queue[g]] = 1;
         }
-        var hasEnemy = false;
-        for (var head = 0; head < count; ++head) {
+        var boundaryCount = 0;
+        var dead = true;
+        for (var head = 0; head < count && dead; ++head) {
             var adjacent = _neighbors[pocket[head]];
             for (var j = 0; j < adjacent.size(); ++j) {
                 var q = adjacent[j];
-                if (_trial[q] != 0) { continue; }
+                if (_scratch[q] != 0) { continue; }
                 var value = _cells[q];
                 if (value == EMPTY) {
-                    if (count == 5) { return false; }
-                    _trial[q] = 1;
+                    if (count == 5) {
+                        dead = false;
+                        break;
+                    }
+                    _scratch[q] = 1;
                     pocket[count] = q;
                     ++count;
                 } else if (value == defender) {
-                    return false;
+                    dead = false;
+                    break;
                 } else {
-                    _trial[q] = 2;
-                    hasEnemy = true;
+                    _scratch[q] = 2;
+                    _captured[boundaryCount] = q;
+                    ++boundaryCount;
                 }
             }
         }
-        if (!hasEnemy) { return false; }
-        for (var s = 0; s < POINTS; ++s) {
-            if (_trial[s] != 2) { continue; }
-            if (externalLiberties(s, _trial) < 2) { return false; }
-            paint(_trial, 0);
+        if (dead && boundaryCount == 0) { dead = false; }
+        if (dead) {
+            for (var b = 0; b < boundaryCount; ++b) {
+                var s = _captured[b];
+                if (_scratch[s] != 2) { continue; }
+                if (externalLiberties(s, _scratch) < 2) {
+                    dead = false;
+                    break;
+                }
+                paint(_scratch, 0);
+            }
         }
-        return true;
+        for (var p = 0; p < count; ++p) { _scratch[pocket[p]] = 0; }
+        for (var c = 0; c < boundaryCount; ++c) { _scratch[_captured[c]] = 0; }
+        return dead;
     }
 
     function inspectGroup(p as Number, visited as ByteArray) as GroupInfo {
@@ -240,31 +254,37 @@ class Board {
         walk(_cells, p);
         paint(visited, 1);
         var defender = _cells[p];
-        var enemy = opponent(defender);
-        if (_liberties == 1) {
-            info.soleLiberty = _lastLiberty;
-        } else if (_liberties >= 2) {
+        if (_liberties >= 2) {
             info.enclosedDead = isEnclosedDead(defender);
             return info;
         }
+        if (_liberties != 1) { return info; }
+        info.soleLiberty = _lastLiberty;
 
-        // Save the boundary before reusing the queue to check enemy strings.
-        for (var i = 0; i < POINTS; ++i) { _trial[i] = 0; }
+        // Collect unique adjacent enemy stones before reusing the walk queue.
+        var enemy = opponent(defender);
+        var boundaryCount = 0;
         for (var j = 0; j < _size; ++j) {
             var adjacent = _neighbors[_queue[j]];
             for (var k = 0; k < adjacent.size(); ++k) {
                 var q = adjacent[k];
-                if (_cells[q] == enemy) { _trial[q] = 1; }
+                if (_cells[q] == enemy && _scratch[q] == 0) {
+                    _scratch[q] = 1;
+                    _captured[boundaryCount] = q;
+                    ++boundaryCount;
+                }
             }
         }
-        for (var s = 0; s < POINTS; ++s) {
-            if (_trial[s] == 0) { continue; }
+        for (var b = 0; b < boundaryCount; ++b) {
+            var s = _captured[b];
+            if (_scratch[s] == 0) { continue; }
             if (libertiesAt(s) == 1) {
                 info.adjacentAtari = true;
                 break;
             }
-            paint(_trial, 0);
+            paint(_scratch, 0);
         }
+        for (var c = 0; c < boundaryCount; ++c) { _scratch[_captured[c]] = 0; }
         return info;
     }
 
