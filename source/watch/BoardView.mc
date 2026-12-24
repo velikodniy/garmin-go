@@ -28,14 +28,15 @@ class BoardView extends WatchUi.View {
     function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(LIGHT, INK);
         dc.clear();
-        if (_session.restoring()) {
+        var mode = _session.interactionMode();
+        if (mode == BoardMode.RESTORING) {
             label(dc, BoardLayout.centerX, BoardLayout.centerY, str(Rez.Strings.StatusRestoring));
-        } else if (_session.notice != null) {
+        } else if (mode == BoardMode.NOTICE) {
             drawNotice(dc, _session.notice as Notice);
-        } else if (_session.isFinished()) {
+        } else if (mode == BoardMode.RESULT) {
             drawResult(dc, _session.game);
         } else {
-            drawBoard(dc, _session.game);
+            drawBoard(dc, _session.game, mode);
         }
     }
 
@@ -59,7 +60,7 @@ class BoardView extends WatchUi.View {
         label(dc, rightX, countY, game.whitePrisoners.toString());
     }
 
-    private function drawBoard(dc as Graphics.Dc, game as GoGame) as Void {
+    private function drawBoard(dc as Graphics.Dc, game as GoGame, mode as Number) as Void {
         var topY = BoardLayout.edgeY / 2 + 4;
         var bottomY = BoardLayout.height - topY;
         var stoneR = (BoardLayout.step * 7) / 18;
@@ -97,14 +98,15 @@ class BoardView extends WatchUi.View {
                 dc.fillCircle(x, y, 2);
             }
         }
-        if (_session.canAim()) { drawCursor(dc); }
+        var ready = mode == BoardMode.READY;
+        if (ready) { drawCursor(dc); }
         drawPrisoners(dc, game);
         ink(dc, LIGHT);
-        label(dc, BoardLayout.centerX, topY, status(game));
-        if (_session.findingHint) {
+        label(dc, BoardLayout.centerX, topY, status(game, mode));
+        if (mode == BoardMode.FINDING_HINT) {
             ink(dc, ACCENT);
             label(dc, BoardLayout.centerX, bottomY, str(Rez.Strings.PromptBackCancel));
-        } else if (_session.canAim() && _session.aiming) {
+        } else if (ready && _session.aiming) {
             var hint;
             if (_session.isMarking()) {
                 hint = _session.cursorStone() == Stone.EMPTY ? str(Rez.Strings.PromptSelectStone) :
@@ -117,7 +119,7 @@ class BoardView extends WatchUi.View {
         } else if (_session.notSaved) {
             ink(dc, ACCENT);
             label(dc, BoardLayout.centerX, bottomY, str(Rez.Strings.PromptNotSaved));
-        } else if (_session.canAim()) {
+        } else if (ready) {
             var hint = str(Rez.Strings.PromptHoldUpMenu);
             if (dc.getTextWidthInPixels(hint, Graphics.FONT_XTINY) > (BoardLayout.width * 13) / 30) {
                 hint = str(Rez.Strings.PromptHoldUp);
@@ -150,15 +152,15 @@ class BoardView extends WatchUi.View {
         dc.setPenWidth(1);
     }
 
-    private function status(game as GoGame) as String {
-        if (_session.findingHint) { return str(Rez.Strings.StatusFindingHint); }
+    private function status(game as GoGame, mode as Number) as String {
+        if (mode == BoardMode.FINDING_HINT) { return str(Rez.Strings.StatusFindingHint); }
         if (_session.aiming && _session.cursorStone() != Stone.EMPTY) {
             var n = _session.cursorLiberties();
             return n == 1 ? str(Rez.Strings.StatusOneLiberty) :
                    Lang.format(str(Rez.Strings.StatusLiberties), [n.toString()]);
         }
         if (_session.isMarking()) { return str(Rez.Strings.StatusMarkDead); }
-        if (game.turn == Stone.WHITE) { return str(Rez.Strings.StatusWhiteTurn); }
+        if (mode == BoardMode.WHITE_TURN) { return str(Rez.Strings.StatusWhiteTurn); }
         if (game.passes == 2) { return str(Rez.Strings.StatusPlayResumed); }
         return game.passes > 0 ? str(Rez.Strings.StatusWhitePassed) : str(Rez.Strings.StatusYouBlack);
     }

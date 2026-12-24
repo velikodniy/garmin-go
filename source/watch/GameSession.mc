@@ -3,6 +3,15 @@ import Toybox.Lang;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
+module BoardMode {
+    const RESTORING = 0;
+    const NOTICE = 1;
+    const RESULT = 2;
+    const FINDING_HINT = 3;
+    const WHITE_TURN = 4;
+    const READY = 5;
+}
+
 class GameSession {
     private var _saveKey as String;
     // The per-value limit includes serialization overhead. An oversized write
@@ -15,7 +24,7 @@ class GameSession {
     var aiming as Boolean = false;
     var notice as Notice?;
     var difficulty as Number = Difficulty.EASY;
-    var findingHint as Boolean = false;
+    private var _findingHint as Boolean = false;
     private var _visible as Boolean = false;
     private var _timer as Timer.Timer?;
     private var _bot as GoBot?;
@@ -50,10 +59,6 @@ class GameSession {
         }
     }
 
-    function restoring() as Boolean {
-        return _replay != null;
-    }
-
     private function save() as Void {
         if (game.record.size() > MAX_ACTIONS) {
             notSaved = true;
@@ -77,13 +82,13 @@ class GameSession {
         stopScan();
     }
 
-    function canAim() as Boolean {
-        return !restoring() && !findingHint && notice == null &&
-               (game.phase == Phase.MARK || (game.phase == Phase.PLAY && game.turn == Stone.BLACK));
-    }
-
-    function isFinished() as Boolean {
-        return game.phase == Phase.RESULT;
+    function interactionMode() as Number {
+        if (_replay != null) { return BoardMode.RESTORING; }
+        if (notice != null) { return BoardMode.NOTICE; }
+        if (game.phase == Phase.RESULT) { return BoardMode.RESULT; }
+        if (_findingHint) { return BoardMode.FINDING_HINT; }
+        if (game.phase == Phase.PLAY && game.turn == Stone.WHITE) { return BoardMode.WHITE_TURN; }
+        return BoardMode.READY;
     }
 
     function isMarking() as Boolean {
@@ -103,20 +108,20 @@ class GameSession {
     }
 
     function requestHint() as Void {
-        if (!canAim() || game.phase != Phase.PLAY) { return; }
-        findingHint = true;
+        if (interactionMode() != BoardMode.READY || game.phase != Phase.PLAY) { return; }
+        _findingHint = true;
         WatchUi.requestUpdate();
         schedule();
     }
 
     function cancelHint() as Void {
         stopScan();
-        findingHint = false;
+        _findingHint = false;
         WatchUi.requestUpdate();
     }
 
     function aim(point as Number) as Void {
-        if (point < 0 || !canAim()) { return; }
+        if (point < 0 || interactionMode() != BoardMode.READY) { return; }
         cursor = point;
         aiming = true;
         WatchUi.requestUpdate();
@@ -148,7 +153,7 @@ class GameSession {
     function newGame() as Void {
         stopScan();
         _replay = null;
-        findingHint = false;
+        _findingHint = false;
         game = new GoGame();
         cursor = POINTS / 2;
         aiming = false;
@@ -171,18 +176,15 @@ class GameSession {
         schedule();
     }
 
-    private function needsSearch() as Boolean {
-        return _visible && notice == null && game.phase == Phase.PLAY && (game.turn == Stone.WHITE || findingHint);
-    }
-
     private function schedule() as Void {
         if (!_visible || _timer != null) { return; }
-        if (restoring()) {
+        var mode = interactionMode();
+        if (mode == BoardMode.RESTORING) {
             var loader = new Timer.Timer();
             _timer = loader;
             loader.start(method(:onRestore), 50, true);
-        } else if (needsSearch()) {
-            var level = findingHint ? Difficulty.HARD : difficulty;
+        } else if (mode == BoardMode.WHITE_TURN || mode == BoardMode.FINDING_HINT) {
+            var level = mode == BoardMode.FINDING_HINT ? Difficulty.HARD : difficulty;
             _bot = new GoBot(game, level);
             var timer = new Timer.Timer();
             _timer = timer;
@@ -191,8 +193,8 @@ class GameSession {
     }
 
     function onRestore() as Void {
-        if (!_visible || _timer == null || !restoring()) { return; }
-        var replay = _replay as GameReplay;
+        var replay = _replay;
+        if (!_visible || _timer == null || replay == null) { return; }
         if (!replay.step()) { return; }
         stopScan();
         _replay = null;
@@ -210,12 +212,14 @@ class GameSession {
     }
 
     function onTick() as Void {
-        if (!needsSearch() || _bot == null) { return; }
-        var bot = _bot as GoBot;
+        var bot = _bot;
+        if (!_visible || bot == null) { return; }
+        var mode = interactionMode();
+        if (mode != BoardMode.WHITE_TURN && mode != BoardMode.FINDING_HINT) { return; }
         if (!bot.step()) { return; }
         stopScan();
-        if (findingHint) {
-            findingHint = false;
+        if (mode == BoardMode.FINDING_HINT) {
+            _findingHint = false;
             notice = Notice.fromHint(HintNotice.fromBot(bot));
             WatchUi.requestUpdate();
         } else {

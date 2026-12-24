@@ -21,14 +21,15 @@ class BoardInput extends WatchUi.InputDelegate {
     }
 
     function handleKey(key as WatchUi.Key) as Boolean {
-        if (_session.findingHint) {
+        var mode = _session.interactionMode();
+        if (mode == BoardMode.FINDING_HINT) {
             if (key == WatchUi.KEY_ESC) {
                 _session.cancelHint();
                 return true;
             }
             return false;
         }
-        if (_session.notice != null) {
+        if (mode == BoardMode.NOTICE) {
             if (key == WatchUi.KEY_ENTER || key == WatchUi.KEY_ESC) {
                 _session.dismiss(key == WatchUi.KEY_ENTER);
                 return true;
@@ -40,14 +41,14 @@ class BoardInput extends WatchUi.InputDelegate {
             else { System.exit(); }
             return true;
         }
-        if (_session.isFinished()) {
+        if (mode == BoardMode.RESULT) {
             if (key == WatchUi.KEY_ENTER || key == WatchUi.KEY_MENU) {
                 GameMenu.confirmNew(_session);
                 return true;
             }
             return false;
         }
-        if (_session.canAim()) {
+        if (mode == BoardMode.READY) {
             if (key == WatchUi.KEY_MENU) {
                 GameMenu.open(_session);
                 return true;
