@@ -77,10 +77,14 @@ class GameMenu extends WatchUi.Menu2InputDelegate {
     }
 
     static function confirmNew(session as GameSession) as Void {
+        WatchUi.pushView(newGameMenu(), new GameMenu(session), WatchUi.SLIDE_UP);
+    }
+
+    private static function newGameMenu() as WatchUi.Menu2 {
         var menu = new WatchUi.Menu2({:title => "Replace game?"});
         menu.addItem(new WatchUi.MenuItem("Cancel", null, :cancel, null));
         menu.addItem(new WatchUi.MenuItem("New Game", null, :replace, null));
-        WatchUi.pushView(menu, new GameMenu(session), WatchUi.SLIDE_UP);
+        return menu;
     }
 
     function onSelect(item as WatchUi.MenuItem) as Void {
@@ -89,10 +93,12 @@ class GameMenu extends WatchUi.Menu2InputDelegate {
             DifficultyMenu.open(_session, item);
             return;
         }
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
         if (id == :newGame) {
-            confirmNew(_session);
-        } else if (id == :replace) {
+            WatchUi.switchToView(newGameMenu(), self, WatchUi.SLIDE_UP);
+            return;
+        }
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        if (id == :replace) {
             _session.newGame();
         } else if (id == :hint) {
             _session.requestHint();
