@@ -174,6 +174,10 @@ class Board {
         paint(dead, 1 - dead[p]);
     }
 
+    function inLastGroup(p as Number) as Boolean {
+        return _size > 0 && _seen[p] == _stamp && _cells[p] == _cells[_queue[0]];
+    }
+
     private function externalLiberties(start as Number, pocket as ByteArray) as Number {
         ++_stamp;
         if (_stamp > 255) {

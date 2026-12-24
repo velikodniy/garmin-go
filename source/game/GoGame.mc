@@ -29,6 +29,7 @@ class GoGame {
     var black2 as Number = 0;
     var white2 as Number = 0;
     private var _facts as MoveFacts = new MoveFacts();
+    private var _markStart as Number = -1;
 
     function apply(action as Number) as Number {
         var point = action >= 0 && action < POINTS;
@@ -45,16 +46,33 @@ class GoGame {
             turn = Stone.opponent(turn);
             credit(turn, 1);
             ++passes;
-            if (passes == 2) { phase = Phase.MARK; }
+            if (passes == 2) {
+                phase = Phase.MARK;
+                _markStart = record.size() + 1;
+            }
             if (passes == 4) { finish(); }
         } else if (phase == Phase.MARK && point) {
             if (board.at(action) == Stone.EMPTY) { return MoveStatus.NO_STONE; }
             board.toggleGroup(action, dead);
+            if (_markStart >= 0) {
+                for (var i = _markStart; i < record.size(); ++i) {
+                    if (board.inLastGroup(record[i])) {
+                        var trimmed = record.slice(0, i);
+                        if (i + 1 < record.size()) {
+                            trimmed.addAll(record.slice(i + 1, null));
+                        }
+                        record = trimmed;
+                        return MoveStatus.OK;
+                    }
+                }
+            }
         } else if (phase == Phase.MARK && action == Action.RESUME) {
             // A dispute does not break the run of passes. Only a stone does.
             dead = new [POINTS]b;
             phase = Phase.PLAY;
+            _markStart = -1;
         } else if (phase == Phase.MARK && action == Action.AGREE) {
+            _markStart = -1;
             finish();
         } else {
             return MoveStatus.NOT_ALLOWED;
@@ -77,6 +95,7 @@ class GoGame {
 
     function replaceRecord(actions as ByteArray) as Void {
         record = actions.slice(null, null);
+        _markStart = -1;
     }
 
     // Scores are integral half-points. The half-point komi rules out a tie.
@@ -131,6 +150,7 @@ class GameReplay {
     private var _candidate as GoGame = new GoGame();
     private var _toggles as ByteArray = new [POINTS]b;
     private var _point as Number = POINTS;
+    private var _folded as Boolean = false;
     var result as GoGame?;
 
     function initialize(actions as ByteArray) {
@@ -140,6 +160,7 @@ class GameReplay {
     // The board is fixed until marking ends. Fold the whole run across ticks,
     // but keep even counts distinct from points that were never selected.
     private function collectMarks() as Boolean {
+        _folded = true;
         var end = _next + 1024;
         while (_next < _actions.size() && _actions[_next] < POINTS) {
             if (_next == end) { return false; }
@@ -175,8 +196,7 @@ class GameReplay {
                 ++_next;
             } else {
                 // Keep the exact saved order, not the folded sequence of marks.
-                if (_candidate.record.size() != _actions.size() ||
-                    !_candidate.record.equals(_actions)) {
+                if (_folded) {
                     _candidate.replaceRecord(_actions);
                 }
                 result = _candidate;
